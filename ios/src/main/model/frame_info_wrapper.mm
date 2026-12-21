@@ -10,7 +10,7 @@ static String const kBufferProperty = "buffer";
 static String const kWidthProperty = "width";
 static String const kHeightProperty = "height";
 static String const kRotationProperty = "rotation";
-static String const kIsGrayscaleProperty = "is_grayscale";
+static String const kOutputFormatProperty = "output_format";
 
 - (instancetype)initWithFrameInfo:(FrameInfo *)frameInfo {
 	self = [super init];
@@ -35,7 +35,7 @@ static String const kIsGrayscaleProperty = "is_grayscale";
 	dict[kWidthProperty] = (int)self.frameInfo.width;
 	dict[kHeightProperty] = (int)self.frameInfo.height;
 	dict[kRotationProperty] = (int)self.frameInfo.rotation;
-	dict[kIsGrayscaleProperty] = (bool)self.frameInfo.isGrayscale;
+	dict[kOutputFormatProperty] = (int)self.frameInfo.outputFormat;
 
 	return dict;
 }

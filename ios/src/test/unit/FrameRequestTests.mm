@@ -28,7 +28,7 @@ static Dictionary make_full_request_dict() {
 	d[String("height")] = (int64_t)720;
 	d[String("frames_to_skip")] = (int64_t)3;
 	d[String("rotation")] = (int64_t)270;
-	d[String("is_grayscale")] = true;
+	d[String("output_format")] = (int64_t)2;
 	d[String("scale_width")] = (int64_t)0;
 	d[String("scale_height")] = (int64_t)0;
 	d[String("auto_upright")] = false;
@@ -114,10 +114,10 @@ static Dictionary make_front_camera_auto_upright_dict() {
 	XCTAssertEqual(req.rotation, 270);
 }
 
-- (void)test_isGrayscale_fullDict_returnsTrue {
+- (void)test_outputFormat_fullDict_returnsCorrectValue {
 	Dictionary d = make_full_request_dict();
 	FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
-	XCTAssertTrue(req.isGrayscale);
+	XCTAssertEqual(req.outputFormat, 2);
 }
 
 // MARK: - Empty dictionary → defaults
@@ -152,10 +152,10 @@ static Dictionary make_front_camera_auto_upright_dict() {
 	XCTAssertEqual(req.rotation, 0);
 }
 
-- (void)test_isGrayscale_emptyDict_returnsFalse {
+- (void)test_outputFormat_emptyDict_returnsRgba {
 	Dictionary d = make_empty_dict();
 	FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
-	XCTAssertFalse(req.isGrayscale);
+	XCTAssertEqual(req.outputFormat, 0);
 }
 
 // MARK: - Partial dictionary
@@ -173,23 +173,30 @@ static Dictionary make_front_camera_auto_upright_dict() {
 	XCTAssertEqual(req.height, 480);
 	XCTAssertEqual(req.framesToSkip, 0);
 	XCTAssertEqual(req.rotation, 0);
-	XCTAssertFalse(req.isGrayscale);
+	XCTAssertEqual(req.outputFormat, 0);
 }
 
-// MARK: - Boolean variants
+// MARK: - Output format variants
 
-- (void)test_isGrayscale_falseExplicit_returnsFalse {
+- (void)test_outputFormat_grayscaleExplicit_returnsOne {
 	Dictionary d;
-	d[String("is_grayscale")] = false;
+	d[String("output_format")] = (int64_t)1;
 	FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
-	XCTAssertFalse(req.isGrayscale);
+	XCTAssertEqual(req.outputFormat, 1);
 }
 
-- (void)test_isGrayscale_trueExplicit_returnsTrue {
+- (void)test_outputFormat_unknownValue_returnsRgba {
 	Dictionary d;
-	d[String("is_grayscale")] = true;
+	d[String("output_format")] = (int64_t)7;
 	FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
-	XCTAssertTrue(req.isGrayscale);
+	XCTAssertEqual(req.outputFormat, 0);
+}
+
+- (void)test_outputFormat_negativeValue_returnsRgba {
+	Dictionary d;
+	d[String("output_format")] = (int64_t)-1;
+	FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
+	XCTAssertEqual(req.outputFormat, 0);
 }
 
 // MARK: - Boundary / edge values
@@ -460,12 +467,12 @@ static Dictionary make_front_camera_auto_upright_dict() {
 	XCTAssertEqual(req.rotation, 270);
 }
 
-- (void)test_isAutoUpright_doesNotAffectOtherBooleanGetters {
+- (void)test_isAutoUpright_doesNotAffectOtherGetters {
 	// Enabling auto_upright must not silently flip other boolean flags.
 	Dictionary d = make_auto_upright_dict();
 	FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
 	XCTAssertTrue(req.isAutoUpright);
-	XCTAssertTrue(req.isGrayscale); // from fullDict
+	XCTAssertEqual(req.outputFormat, 2); // from fullDict
 	XCTAssertFalse(req.isMirrorHorizontal);
 	XCTAssertFalse(req.isMirrorVertical);
 }

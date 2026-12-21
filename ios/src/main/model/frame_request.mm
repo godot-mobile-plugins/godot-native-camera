@@ -16,7 +16,7 @@ static String const kWidthProperty = "width";
 static String const kHeightProperty = "height";
 static String const kFramesToSkipProperty = "frames_to_skip";
 static String const kRotationProperty = "rotation";
-static String const kIsGrayscaleProperty = "is_grayscale";
+static String const kOutputFormatProperty = "output_format";
 static String const kMirrorHorizontalProperty = "mirror_horizontal";
 static String const kMirrorVerticalProperty = "mirror_vertical";
 static String const kScaleWidthProperty = "scale_width";
@@ -54,8 +54,12 @@ static String const kAutoUprightProperty = "auto_upright";
 	return self.rawData.has(kRotationProperty) ? (NSInteger)self.rawData[kRotationProperty].operator int64_t() : 0;
 }
 
-- (BOOL)isGrayscale {
-	return self.rawData.has(kIsGrayscaleProperty) ? (BOOL)self.rawData[kIsGrayscaleProperty] : NO;
+- (NSInteger)outputFormat {
+	if (!self.rawData.has(kOutputFormatProperty)) {
+		return 0;
+	}
+	int64_t value = self.rawData[kOutputFormatProperty].operator int64_t();
+	return (value >= 0 && value <= 2) ? (NSInteger)value : 0;
 }
 
 - (BOOL)isMirrorHorizontal {

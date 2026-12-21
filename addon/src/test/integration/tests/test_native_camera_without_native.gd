@@ -122,6 +122,7 @@ func test_feed_request_defaults() -> void:
 	assert_eq(__data["height"], 720)
 	assert_eq(__data["frames_to_skip"], 40)
 	assert_eq(__data["rotation"], 90)
+	assert_eq(__data["output_format"], FeedRequest.OutputFormat.RGBA, "frames must default to RGBA")
 
 
 func test_feed_request_writes_native_keys() -> void:
@@ -133,7 +134,7 @@ func test_feed_request_writes_native_keys() -> void:
 		. set_height(480)
 		. set_frames_to_skip(5)
 		. set_rotation(180)
-		. set_grayscale(true)
+		. set_output_format(FeedRequest.OutputFormat.YUV_RAW)
 		. set_mirror_horizontal(true)
 		. set_mirror_vertical(true)
 		. set_scale_width(320)
@@ -149,7 +150,7 @@ func test_feed_request_writes_native_keys() -> void:
 			"height": 480,
 			"frames_to_skip": 5,
 			"rotation": 180,
-			"is_grayscale": true,
+			"output_format": 2,
 			"mirror_horizontal": true,
 			"mirror_vertical": true,
 			"scale_width": 320,
@@ -169,7 +170,7 @@ func test_create_feed_request_uses_node_properties() -> void:
 	_node.frame_height = 600
 	_node.frames_to_skip = 3
 	_node.frame_rotation = 270
-	_node.is_grayscale = true
+	_node.output_format = FeedRequest.OutputFormat.GRAYSCALE
 	_node.mirror_horizontal = true
 	_node.mirror_vertical = false
 	_node.scale_width = 400
@@ -180,7 +181,7 @@ func test_create_feed_request_uses_node_properties() -> void:
 	assert_eq(__data["height"], 600)
 	assert_eq(__data["frames_to_skip"], 3)
 	assert_eq(__data["rotation"], 270)
-	assert_eq(__data["is_grayscale"], true)
+	assert_eq(__data["output_format"], FeedRequest.OutputFormat.GRAYSCALE)
 	assert_eq(__data["mirror_horizontal"], true)
 	assert_eq(__data["mirror_vertical"], false)
 	assert_eq(__data["scale_width"], 400)
@@ -226,18 +227,26 @@ func test_camera_info_defaults_for_missing_keys() -> void:
 func test_frame_info_reads_native_keys() -> void:
 	var __buffer: PackedByteArray = PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8])
 	var __info: FrameInfo = FrameInfo.new(
-		{"buffer": __buffer, "width": 2, "height": 1, "rotation": 90, "is_grayscale": false}
+		{"buffer": __buffer, "width": 2, "height": 1, "rotation": 90, "output_format": 1}
 	)
 	assert_eq(__info.get_buffer(), __buffer)
 	assert_eq(__info.get_width(), 2)
 	assert_eq(__info.get_height(), 1)
 	assert_eq(__info.get_rotation(), 90)
-	assert_false(__info.is_grayscale(), "is_grayscale must be read from the native data")
+	assert_eq(__info.get_output_format(), FeedRequest.OutputFormat.GRAYSCALE, "format must be read from native data")
+
+
+func test_frame_info_defaults_to_rgba() -> void:
+	var __info: FrameInfo = FrameInfo.new({})
+	assert_eq(__info.get_output_format(), FeedRequest.OutputFormat.RGBA)
+	assert_true(__info.get_buffer().is_empty(), "the buffer must default to empty")
+	assert_true(__info.get_y_plane().is_empty(), "RGBA frames have no Y plane")
+	assert_true(__info.get_uv_plane().is_empty(), "RGBA frames have no UV plane")
 
 
 func test_frame_info_builds_rgba_image() -> void:
 	var __info: FrameInfo = FrameInfo.new(
-		{"buffer": PackedByteArray([255, 0, 0, 255, 0, 0, 255, 255]), "width": 2, "height": 1, "is_grayscale": false}
+		{"buffer": PackedByteArray([255, 0, 0, 255, 0, 0, 255, 255]), "width": 2, "height": 1, "output_format": 0}
 	)
 	var __image: Image = __info.get_image()
 	assert_not_null(__image, "get_image() must return an image")
@@ -250,12 +259,39 @@ func test_frame_info_builds_rgba_image() -> void:
 
 func test_frame_info_builds_image_from_grayscale_buffer() -> void:
 	var __info: FrameInfo = FrameInfo.new(
-		{"buffer": PackedByteArray([0, 255]), "width": 2, "height": 1, "is_grayscale": true}
+		{"buffer": PackedByteArray([0, 255]), "width": 2, "height": 1, "output_format": 1}
 	)
 	var __image: Image = __info.get_image()
 	assert_not_null(__image, "get_image() must return an image")
 	if __image:
 		assert_eq(__image.get_format(), Image.FORMAT_RGBA8, "grayscale frames must be converted to RGBA")
+		assert_eq(__image.get_pixel(0, 0), Color(0, 0, 0, 1))
+		assert_eq(__image.get_pixel(1, 0), Color(1, 1, 1, 1))
+
+
+func test_frame_info_splits_yuv_raw_planes() -> void:
+	# 3×3 luma, followed by 2×2 pairs of U and V bytes (dimensions are rounded up)
+	var __luma: PackedByteArray = PackedByteArray([0, 1, 2, 3, 4, 5, 6, 7, 8])
+	var __chroma: PackedByteArray = PackedByteArray([10, 20, 11, 21, 12, 22, 13, 23])
+	var __info: FrameInfo = FrameInfo.new(
+		{"buffer": __luma + __chroma, "width": 3, "height": 3, "output_format": FeedRequest.OutputFormat.YUV_RAW}
+	)
+	assert_eq(__info.get_uv_width(), 2)
+	assert_eq(__info.get_uv_height(), 2)
+	assert_eq(__info.get_y_plane(), __luma)
+	assert_eq(__info.get_uv_plane(), __chroma)
+
+
+func test_frame_info_builds_image_from_yuv_raw_luma() -> void:
+	var __info: FrameInfo = FrameInfo.new(
+		{"buffer": PackedByteArray([0, 255, 128, 128]), "width": 2, "height": 1, "output_format": 2}
+	)
+	assert_eq(__info.get_y_plane(), PackedByteArray([0, 255]))
+	var __image: Image = __info.get_image()
+	assert_not_null(__image, "get_image() must return an image")
+	if __image:
+		assert_eq(__image.get_size(), Vector2i(2, 1))
+		assert_eq(__image.get_format(), Image.FORMAT_RGBA8, "raw YUV luma must be converted to RGBA")
 		assert_eq(__image.get_pixel(0, 0), Color(0, 0, 0, 1))
 		assert_eq(__image.get_pixel(1, 0), Color(1, 1, 1, 1))
 

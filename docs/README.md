@@ -23,7 +23,7 @@
 
 # <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-native-camera/main/addon/src/main/icon.png" width="24"> Godot Native Camera Plugin
 
-A Godot plugin that provides a **unified camera capture interface** for **Android** and **iOS** using native platform APIs. It enables real‑time camera frame streaming directly into Godot with configurable resolution, rotation, frame skipping, horizontal/vertical mirroring, and optional grayscale output.
+A Godot plugin that provides a **unified camera capture interface** for **Android** and **iOS** using native platform APIs. It enables real‑time camera frame streaming directly into Godot with configurable resolution, rotation, frame skipping, horizontal/vertical mirroring, and a choice of RGBA, grayscale or raw YUV output.
 
 **Key Features:**
 
@@ -31,7 +31,7 @@ A Godot plugin that provides a **unified camera capture interface** for **Androi
 * Enumerate available cameras and their supported output sizes
 * Start and stop native camera frame streaming
 * Receive raw frame buffers or ready‑to‑use `Image` objects
-* Configurable resolution, rotation, frame skipping, horizontal/vertical mirroring, grayscale capture, and post-capture scaling
+* Configurable resolution, rotation, frame skipping, horizontal/vertical mirroring, output format (RGBA, grayscale or raw YUV), and post-capture scaling
 * **Auto-upright orientation correction** — automatically rotates every frame to be upright as the device is tilted, without any manual rotation tracking in your game code
 * Designed for real‑time use cases (CV, AR preprocessing, custom rendering)
 
@@ -123,7 +123,7 @@ func _on_camera_permission_granted() -> void:
 		.set_width(1280)
 		.set_height(720)
 		.set_rotation(90)
-		.set_grayscale(false)
+		.set_output_format(FeedRequest.OutputFormat.RGBA)
 		.set_mirror_horizontal(true)   # flip left-right (e.g. selfie camera preview)
 		.set_mirror_vertical(false)
 		.set_scale_width(640)          # downscale to 640×360 before emitting
@@ -211,6 +211,32 @@ func start_with_flashlight(info: CameraInfo):
 
 Each feed starts with the flashlight off, and stopping the feed turns it off. Calling `set_flashlight()` when no feed is running, or turning it on for a camera without a flash, logs an error and has no effect.
 
+### Example with output formats
+
+`FeedRequest.set_output_format()` selects the layout of each frame's buffer:
+
+| `FeedRequest.OutputFormat` | Buffer layout | Size in bytes |
+| :------------------------- | :------------ | :------------ |
+| `RGBA` *(default)* | 4 bytes per pixel: red, green, blue, alpha | `width × height × 4` |
+| `GRAYSCALE` | 1 byte per pixel: the camera's luma (Y) plane | `width × height` |
+| `YUV_RAW` | NV12: the Y plane, then a half-resolution plane of interleaved U and V bytes | `width × height + ceil(width / 2) × ceil(height / 2) × 2` |
+
+Grayscale and raw YUV frames skip the color conversion, so they are cheaper to produce. Raw YUV frames suit computer vision and custom shaders; `FrameInfo` splits them into planes:
+
+```gdscript
+func _ready():
+	camera.start(camera.create_feed_request().set_output_format(FeedRequest.OutputFormat.YUV_RAW))
+
+func _on_frame_available(info: FrameInfo):
+	var y: PackedByteArray = info.get_y_plane()     # width × height luma bytes
+	var uv: PackedByteArray = info.get_uv_plane()   # get_uv_width() × get_uv_height() U/V pairs
+	var preview: Image = info.get_image()           # luma only, as an RGBA image
+```
+
+Rotation, mirroring and scaling are applied to each plane, so the planes stay aligned.
+
+> **Migrating from `is_grayscale`:** the `is_grayscale` property, `FeedRequest.set_grayscale()` and `FrameInfo.is_grayscale()` were removed. Use `output_format`, `set_output_format(FeedRequest.OutputFormat.GRAYSCALE)` and `get_output_format() == FeedRequest.OutputFormat.GRAYSCALE` instead.
+
 <a name="signals"></a>
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-native-camera/main/addon/src/main/icon.png" width="20"> Signals
@@ -251,7 +277,7 @@ Register listeners on the `NativeCamera` node:
 
 * `create_feed_request() -> FeedRequest`
 
-  * Creates a `FeedRequest` pre-populated with the node's exported property values (`frame_width`, `frame_height`, `frames_to_skip`, `frame_rotation`, `is_grayscale`, `mirror_horizontal`, `mirror_vertical`, `scale_width`, `scale_height`, `auto_upright`)
+  * Creates a `FeedRequest` pre-populated with the node's exported property values (`frame_width`, `frame_height`, `frames_to_skip`, `frame_rotation`, `output_format`, `mirror_horizontal`, `mirror_vertical`, `scale_width`, `scale_height`, `auto_upright`)
 
 * `start(request: FeedRequest)`
 
@@ -303,7 +329,7 @@ Defines configuration parameters for starting a camera feed.
 * Output width and height
 * Frames to skip (performance tuning)
 * Rotation (degrees: 0, 90, 180, 270 — applied first; ignored when `auto_upright` is enabled)
-* Grayscale capture
+* Output format (`output_format`) — `RGBA` (default), `GRAYSCALE` or `YUV_RAW`; see [Example with output formats](#example-with-output-formats)
 * Horizontal mirror (`mirror_horizontal`) — flips the frame left-to-right after rotation
 * Vertical mirror (`mirror_vertical`) — flips the frame top-to-bottom after rotation
 * Scale width and height (`scale_width`, `scale_height`) — resizes the pixel buffer to the given dimensions as the final post-processing step (after rotation and mirroring); both must be non-zero for scaling to take effect; defaults to 0 (disabled)
@@ -324,7 +350,7 @@ Supports fluent chaining via setter methods.
 * `set_height(value: int) -> FeedRequest`
 * `set_frames_to_skip(value: int) -> FeedRequest`
 * `set_rotation(value: int) -> FeedRequest`
-* `set_grayscale(value: bool) -> FeedRequest`
+* `set_output_format(value: FeedRequest.OutputFormat) -> FeedRequest`
 * `set_mirror_horizontal(value: bool) -> FeedRequest`
 * `set_mirror_vertical(value: bool) -> FeedRequest`
 * `set_scale_width(value: int) -> FeedRequest`
@@ -341,8 +367,11 @@ Represents a single captured frame.
 * `get_width() -> int`
 * `get_height() -> int`
 * `get_rotation() -> int`
-* `is_grayscale() -> bool`
-* `get_image() -> Image`
+* `get_output_format() -> FeedRequest.OutputFormat`
+* `get_y_plane() -> PackedByteArray` — the luma plane of grayscale and raw YUV frames; empty for RGBA frames
+* `get_uv_plane() -> PackedByteArray` — the interleaved U/V plane of raw YUV frames; empty otherwise
+* `get_uv_width() -> int` / `get_uv_height() -> int` — the size of the U/V plane, in pairs
+* `get_image() -> Image` — RGBA frames as is; grayscale frames and the luma of raw YUV frames converted to RGBA
 
 ### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-native-camera/main/addon/src/main/icon.png" width="16"> FrameSize
 
@@ -384,6 +413,10 @@ On Android 11 (API 30) and later, the zoom range comes from `CONTROL_ZOOM_RATIO_
 
 `has_flash()` comes from `FLASH_INFO_AVAILABLE`, and the flashlight is turned on by setting `FLASH_MODE` to `FLASH_MODE_TORCH` in the camera feed's capture request.
 
+**Output formats on Android:**
+
+Frames are captured as `YUV_420_888`. `GRAYSCALE` copies the Y plane, `YUV_RAW` also interleaves the U and V planes into NV12, and `RGBA` converts from YUV.
+
 **Troubleshooting:**
 
 * Logs (Linux/macOS): `adb logcat | grep godot`
@@ -421,6 +454,10 @@ The zoom range comes from the capture device's `minAvailableVideoZoomFactor` and
 **Flashlight on iOS:**
 
 `has_flash()` comes from the capture device's `hasTorch`, and the flashlight is turned on by setting `torchMode` to `.on`.
+
+**Output formats on iOS:**
+
+`RGBA` frames are captured as `kCVPixelFormatType_32BGRA` and reordered to RGBA. `GRAYSCALE` and `YUV_RAW` frames are captured as bi-planar YUV 4:2:0 (`kCVPixelFormatType_420YpCbCr8BiPlanarFullRange`, or the video-range variant where full range is unavailable), which is already NV12.
 
 <br>
 

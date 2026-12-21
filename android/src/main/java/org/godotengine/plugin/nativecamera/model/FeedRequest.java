@@ -16,7 +16,7 @@ public class FeedRequest {
 	private static final String DATA_HEIGHT_PROPERTY = "height";
 	private static final String DATA_FRAMES_TO_SKIP_PROPERTY = "frames_to_skip";
 	private static final String DATA_ROTATION_PROPERTY = "rotation";
-	private static final String DATA_IS_GRAYSCALE_PROPERTY = "is_grayscale";
+	private static final String DATA_OUTPUT_FORMAT_PROPERTY = "output_format";
 	private static final String DATA_MIRROR_HORIZONTAL_PROPERTY = "mirror_horizontal";
 	private static final String DATA_MIRROR_VERTICAL_PROPERTY = "mirror_vertical";
 	private static final String DATA_SCALE_WIDTH_PROPERTY = "scale_width";
@@ -56,8 +56,14 @@ public class FeedRequest {
 	}
 
 
-	public boolean isGrayscale() {
-		return data.containsKey(DATA_IS_GRAYSCALE_PROPERTY) ? (boolean) data.get(DATA_IS_GRAYSCALE_PROPERTY) : false;
+	/**
+	 * Returns the pixel format of the emitted frames. Defaults to {@link OutputFormat#RGBA} when
+	 * the value is missing or unknown.
+	 */
+	public OutputFormat getOutputFormat() {
+		return data.containsKey(DATA_OUTPUT_FORMAT_PROPERTY)
+				? OutputFormat.fromValue(toInt(data.get(DATA_OUTPUT_FORMAT_PROPERTY)))
+				: OutputFormat.RGBA;
 	}
 
 

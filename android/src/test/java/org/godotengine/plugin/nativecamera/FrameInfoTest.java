@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,7 +29,7 @@ public class FrameInfoTest {
 	@Test
 	public void buildRawData_bufferMatchesInput() {
 		byte[] buf = FrameBufferFixtures.redRGBA2x2();
-		FrameInfo info = new FrameInfo(buf, 2, 2, 0, false);
+		FrameInfo info = new FrameInfo(buf, 2, 2, 0, OutputFormat.RGBA);
 		byte[] returned = (byte[]) info.buildRawData().get("buffer");
 		assertArrayEquals(buf, returned);
 	}
@@ -38,7 +37,7 @@ public class FrameInfoTest {
 	@Test
 	public void buildRawData_emptyBufferStoredCorrectly() {
 		byte[] buf = new byte[0];
-		FrameInfo info = new FrameInfo(buf, 0, 0, 0, false);
+		FrameInfo info = new FrameInfo(buf, 0, 0, 0, OutputFormat.RGBA);
 		byte[] returned = (byte[]) info.buildRawData().get("buffer");
 		assertNotNull(returned);
 		assertEquals(0, returned.length);
@@ -48,7 +47,7 @@ public class FrameInfoTest {
 
 	@Test
 	public void buildRawData_widthAndHeightRoundTrip() {
-		FrameInfo info = new FrameInfo(new byte[4], 640, 480, 0, false);
+		FrameInfo info = new FrameInfo(new byte[4], 640, 480, 0, OutputFormat.RGBA);
 		Dictionary d = info.buildRawData();
 		assertEquals(640, d.get("width"));
 		assertEquals(480, d.get("height"));
@@ -57,7 +56,7 @@ public class FrameInfoTest {
 	@Test
 	public void buildRawData_widthAndHeightAfterRotation90_reflect_swappedDimensions() {
 		// The plugin swaps w/h when rotating 90°; FrameInfo just stores whatever is given.
-		FrameInfo info = new FrameInfo(new byte[480 * 640 * 4], 480, 640, 90, false);
+		FrameInfo info = new FrameInfo(new byte[480 * 640 * 4], 480, 640, 90, OutputFormat.RGBA);
 		Dictionary d = info.buildRawData();
 		assertEquals(480, d.get("width"));
 		assertEquals(640, d.get("height"));
@@ -67,58 +66,64 @@ public class FrameInfoTest {
 
 	@Test
 	public void buildRawData_rotationZeroStoredCorrectly() {
-		FrameInfo info = new FrameInfo(new byte[4], 1, 1, 0, false);
+		FrameInfo info = new FrameInfo(new byte[4], 1, 1, 0, OutputFormat.RGBA);
 		assertEquals(0, info.buildRawData().get("rotation"));
 	}
 
 	@Test
 	public void buildRawData_rotation90StoredCorrectly() {
-		FrameInfo info = new FrameInfo(new byte[4], 1, 1, 90, false);
+		FrameInfo info = new FrameInfo(new byte[4], 1, 1, 90, OutputFormat.RGBA);
 		assertEquals(90, info.buildRawData().get("rotation"));
 	}
 
 	@Test
 	public void buildRawData_rotation180StoredCorrectly() {
-		FrameInfo info = new FrameInfo(new byte[4], 1, 1, 180, false);
+		FrameInfo info = new FrameInfo(new byte[4], 1, 1, 180, OutputFormat.RGBA);
 		assertEquals(180, info.buildRawData().get("rotation"));
 	}
 
 	@Test
 	public void buildRawData_rotation270StoredCorrectly() {
-		FrameInfo info = new FrameInfo(new byte[4], 1, 1, 270, false);
+		FrameInfo info = new FrameInfo(new byte[4], 1, 1, 270, OutputFormat.RGBA);
 		assertEquals(270, info.buildRawData().get("rotation"));
 	}
 
-	// -- isGrayscale -------------------------------------------------------
+	// -- outputFormat ------------------------------------------------------
 
 	@Test
-	public void buildRawData_isGrayscaleFalse() {
-		FrameInfo info = new FrameInfo(new byte[16], 2, 2, 0, false);
-		assertFalse((Boolean) info.buildRawData().get("is_grayscale"));
+	public void buildRawData_outputFormatRgba() {
+		FrameInfo info = new FrameInfo(new byte[16], 2, 2, 0, OutputFormat.RGBA);
+		assertEquals(0, info.buildRawData().get("output_format"));
 	}
 
 	@Test
-	public void buildRawData_isGrayscaleTrue() {
-		FrameInfo info = new FrameInfo(new byte[4], 2, 2, 0, true);
-		assertTrue((Boolean) info.buildRawData().get("is_grayscale"));
+	public void buildRawData_outputFormatGrayscale() {
+		FrameInfo info = new FrameInfo(new byte[4], 2, 2, 0, OutputFormat.GRAYSCALE);
+		assertEquals(1, info.buildRawData().get("output_format"));
+	}
+
+	@Test
+	public void buildRawData_outputFormatYuvRaw() {
+		FrameInfo info = new FrameInfo(new byte[6], 2, 2, 0, OutputFormat.YUV_RAW);
+		assertEquals(2, info.buildRawData().get("output_format"));
 	}
 
 	// -- key completeness -------------------------------------------------
 
 	@Test
 	public void buildRawData_containsAllExpectedKeys() {
-		FrameInfo info = new FrameInfo(new byte[4], 2, 2, 0, false);
+		FrameInfo info = new FrameInfo(new byte[4], 2, 2, 0, OutputFormat.RGBA);
 		Dictionary d = info.buildRawData();
 		assertTrue(d.containsKey("buffer"));
 		assertTrue(d.containsKey("width"));
 		assertTrue(d.containsKey("height"));
 		assertTrue(d.containsKey("rotation"));
-		assertTrue(d.containsKey("is_grayscale"));
+		assertTrue(d.containsKey("output_format"));
 	}
 
 	@Test
 	public void buildRawData_exactlyFiveKeys() {
-		FrameInfo info = new FrameInfo(new byte[4], 2, 2, 0, false);
+		FrameInfo info = new FrameInfo(new byte[4], 2, 2, 0, OutputFormat.RGBA);
 		assertEquals(5, info.buildRawData().size());
 	}
 
@@ -126,7 +131,7 @@ public class FrameInfoTest {
 
 	@Test
 	public void buildRawData_calledTwice_returnsDifferentDictInstances() {
-		FrameInfo info = new FrameInfo(new byte[4], 2, 2, 0, false);
+		FrameInfo info = new FrameInfo(new byte[4], 2, 2, 0, OutputFormat.RGBA);
 		Dictionary d1 = info.buildRawData();
 		Dictionary d2 = info.buildRawData();
 		assertNotSame(d1, d2);

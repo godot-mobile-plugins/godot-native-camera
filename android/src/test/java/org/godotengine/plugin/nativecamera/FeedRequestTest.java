@@ -119,24 +119,36 @@ public class FeedRequestTest {
 		assertEquals(0, req.getRotation());
 	}
 
-	// -- isGrayscale -------------------------------------------------------
+	// -- outputFormat ------------------------------------------------------
 
 	@Test
-	public void isGrayscale_falseInFullDict() {
+	public void getOutputFormat_rgbaInFullDict() {
 		FeedRequest req = new FeedRequest(FeedRequestFixtures.fullDict());
-		assertFalse(req.isGrayscale());
+		assertEquals(OutputFormat.RGBA, req.getOutputFormat());
 	}
 
 	@Test
-	public void isGrayscale_trueInGrayscaleDict() {
+	public void getOutputFormat_grayscaleInGrayscaleDict() {
 		FeedRequest req = new FeedRequest(FeedRequestFixtures.grayscaleDict());
-		assertTrue(req.isGrayscale());
+		assertEquals(OutputFormat.GRAYSCALE, req.getOutputFormat());
 	}
 
 	@Test
-	public void isGrayscale_missingKey_defaultsFalse() {
+	public void getOutputFormat_yuvRawInYuvRawDict() {
+		FeedRequest req = new FeedRequest(FeedRequestFixtures.yuvRawDict());
+		assertEquals(OutputFormat.YUV_RAW, req.getOutputFormat());
+	}
+
+	@Test
+	public void getOutputFormat_unknownValue_defaultsRgba() {
+		FeedRequest req = new FeedRequest(FeedRequestFixtures.unknownOutputFormatDict());
+		assertEquals(OutputFormat.RGBA, req.getOutputFormat());
+	}
+
+	@Test
+	public void getOutputFormat_missingKey_defaultsRgba() {
 		FeedRequest req = new FeedRequest(FeedRequestFixtures.emptyDict());
-		assertFalse(req.isGrayscale());
+		assertEquals(OutputFormat.RGBA, req.getOutputFormat());
 	}
 
 	// -- getRawData --------------------------------------------------------

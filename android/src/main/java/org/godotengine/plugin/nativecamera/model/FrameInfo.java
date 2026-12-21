@@ -15,20 +15,20 @@ public class FrameInfo {
 	private static final String DATA_WIDTH_PROPERTY = "width";
 	private static final String DATA_HEIGHT_PROPERTY = "height";
 	private static final String DATA_ROTATION_PROPERTY = "rotation";
-	private static final String DATA_IS_GRAYSCALE_PROPERTY = "is_grayscale";
+	private static final String DATA_OUTPUT_FORMAT_PROPERTY = "output_format";
 
 	private byte[] buffer;
 	private int width;
 	private int height;
 	private int rotation;
-	private boolean isGrayscale;
+	private OutputFormat outputFormat;
 
-	public FrameInfo(byte[] buffer, int width, int height, int rotation, boolean isGrayscale) {
+	public FrameInfo(byte[] buffer, int width, int height, int rotation, OutputFormat outputFormat) {
 		this.buffer = buffer;
 		this.width = width;
 		this.height = height;
 		this.rotation = rotation;
-		this.isGrayscale = isGrayscale;
+		this.outputFormat = outputFormat;
 	}
 
 	public Dictionary buildRawData() {
@@ -38,7 +38,7 @@ public class FrameInfo {
 		dict.put(DATA_WIDTH_PROPERTY, width);
 		dict.put(DATA_HEIGHT_PROPERTY, height);
 		dict.put(DATA_ROTATION_PROPERTY, rotation);
-		dict.put(DATA_IS_GRAYSCALE_PROPERTY, isGrayscale);
+		dict.put(DATA_OUTPUT_FORMAT_PROPERTY, outputFormat.getValue());
 
 		return dict;
 	}

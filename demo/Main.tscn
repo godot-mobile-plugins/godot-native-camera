@@ -169,10 +169,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Auto-Upright"
 
-[node name="GrayscaleCB" type="CheckButton" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC" unique_id=584678802]
+[node name="OutputFormatOB" type="OptionButton" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC" unique_id=584678802]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
-text = "Grayscale"
+tooltip_text = "Output format"
 
 [node name="HorizontalMirrorCB" type="CheckButton" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC" unique_id=211048917]
 unique_name_in_owner = true

@@ -11,7 +11,7 @@ extends Node
 @onready var rotation_slider: HSlider = %RotationHBC/RotationHSlider
 @onready var rotation_label: Label = %RotationHBC/ValueLabel
 @onready var auto_upright_cb: CheckButton = %AutoUprightCB
-@onready var grayscale_check_button: CheckButton = %GrayscaleCB
+@onready var output_format_option_button: OptionButton = %OutputFormatOB
 @onready var horizontal_mirror_cb: CheckButton = %HorizontalMirrorCB
 @onready var vertical_mirror_cb: CheckButton = %VerticalMirrorCB
 @onready var frame_skip_slider: HSlider = %FrameSkipHBC/SkipHSlider
@@ -36,6 +36,10 @@ var _selected_camera_has_flash: bool = false
 
 
 func _ready() -> void:
+	for __format_name: String in FeedRequest.OutputFormat.keys():
+		output_format_option_button.add_item(__format_name, FeedRequest.OutputFormat[__format_name])
+	output_format_option_button.select(output_format_option_button.get_item_index(FeedRequest.DEFAULT_OUTPUT_FORMAT))
+
 	if OS.has_feature("ios"):
 		_android_texture_rect.hide()
 		_active_texture_rect = _ios_texture_rect
@@ -145,7 +149,7 @@ func _on_start_button_pressed() -> void:
 			. set_frames_to_skip(int(frame_skip_slider.value))
 			. set_rotation(int(rotation_slider.value))
 			. set_auto_upright(auto_upright_cb.button_pressed)
-			. set_grayscale(grayscale_check_button.button_pressed)
+			. set_output_format(output_format_option_button.get_selected_id() as FeedRequest.OutputFormat)
 			. set_mirror_horizontal(horizontal_mirror_cb.button_pressed)
 			. set_mirror_vertical(vertical_mirror_cb.button_pressed)
 		)
@@ -156,8 +160,12 @@ func _on_start_button_pressed() -> void:
 	_update_flashlight_button()
 	_print_to_screen(
 		(
-			"Camera started [id: %s, rot: %.1f, gray?:%s]"
-			% [__camera_id, rotation_slider.value, grayscale_check_button.button_pressed]
+			"Camera started [id: %s, rot: %.1f, format: %s]"
+			% [
+				__camera_id,
+				rotation_slider.value,
+				output_format_option_button.get_item_text(output_format_option_button.selected)
+			]
 		)
 	)
 
