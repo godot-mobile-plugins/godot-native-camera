@@ -28,16 +28,21 @@ import static org.mockito.Mockito.when;
  *
  * <p>All Android framework classes are mocked with Mockito — no real Android runtime is required.
  *
- * <p>{@link CameraCharacteristics#get} is called three times in {@link CameraInfo#buildRawData}:
+ * <p>{@link CameraCharacteristics#get} is called four times in {@link CameraInfo#buildRawData}:
  * <ol>
  *   <li>{@link CameraCharacteristics#LENS_FACING}</li>
  *   <li>{@link CameraCharacteristics#SCALER_STREAM_CONFIGURATION_MAP}</li>
  *   <li>{@link CameraCharacteristics#SENSOR_ORIENTATION}</li>
+ *   <li>{@link CameraCharacteristics#SCALER_AVAILABLE_MAX_DIGITAL_ZOOM}, read by {@link ZoomRange}
+ *       ({@code Build.VERSION.SDK_INT} is 0 in local unit tests, so the API 30+ zoom ratio range
+ *       is not read; {@link ZoomRangeTest} covers it)</li>
  * </ol>
- * Each mock helper stubs these three return values in order via chained {@code thenReturn} calls.
+ * Each mock helper stubs these four return values in order via chained {@code thenReturn} calls.
  */
 @ExtendWith(MockitoExtension.class)
 public class CameraInfoTest {
+
+	private static final float MAX_DIGITAL_ZOOM = 4.0f;
 
 	// -- helpers -----------------------------------------------------------
 
@@ -63,7 +68,8 @@ public class CameraInfoTest {
 		when(chars.get(any()))
 				.thenReturn(facing)
 				.thenReturn(map)
-				.thenReturn(sensorOrientation);
+				.thenReturn(sensorOrientation)
+				.thenReturn(MAX_DIGITAL_ZOOM);
 
 		when(map.getOutputSizes(ImageFormat.YUV_420_888)).thenReturn(outputSizes);
 
@@ -80,7 +86,8 @@ public class CameraInfoTest {
 		when(chars.get(any()))
 				.thenReturn(facing)
 				.thenReturn(null)          // no map
-				.thenReturn(sensorOrientation);
+				.thenReturn(sensorOrientation)
+				.thenReturn(MAX_DIGITAL_ZOOM);
 
 		return chars;
 	}
@@ -97,7 +104,8 @@ public class CameraInfoTest {
 		when(chars.get(any()))
 				.thenReturn(null)          // null facing
 				.thenReturn(map)
-				.thenReturn(sensorOrientation);
+				.thenReturn(sensorOrientation)
+				.thenReturn(MAX_DIGITAL_ZOOM);
 
 		when(map.getOutputSizes(ImageFormat.YUV_420_888)).thenReturn(outputSizes);
 
@@ -117,9 +125,26 @@ public class CameraInfoTest {
 		when(chars.get(any()))
 				.thenReturn(facing)
 				.thenReturn(map)
-				.thenReturn(null);         // null sensor orientation
+				.thenReturn(null)          // null sensor orientation
+				.thenReturn(MAX_DIGITAL_ZOOM);
 
 		when(map.getOutputSizes(ImageFormat.YUV_420_888)).thenReturn(outputSizes);
+
+		return chars;
+	}
+
+	/**
+	 * Variant whose fourth {@code get()} returns {@code maxDigitalZoom}.
+	 */
+	@SuppressWarnings("unchecked")
+	private CameraCharacteristics mockCharacteristicsWithZoom(Float maxDigitalZoom) {
+		CameraCharacteristics chars = mock(CameraCharacteristics.class);
+
+		when(chars.get(any()))
+				.thenReturn(CameraCharacteristics.LENS_FACING_BACK)
+				.thenReturn(null)          // no map
+				.thenReturn(90)
+				.thenReturn(maxDigitalZoom);
 
 		return chars;
 	}
@@ -261,6 +286,29 @@ public class CameraInfoTest {
 		assertEquals(0, d.get("sensor_orientation"));
 	}
 
+	// -- min_zoom / max_zoom -------------------------------------------------
+
+	@Test
+	public void buildRawData_zoomRange_isOneToMaxDigitalZoom() {
+		Dictionary d = new CameraInfo("0", mockCharacteristicsWithZoom(8.0f)).buildRawData();
+		assertEquals(1.0, d.get("min_zoom"));
+		assertEquals(8.0, d.get("max_zoom"));
+	}
+
+	@Test
+	public void buildRawData_zoomValues_areDoubles() {
+		Dictionary d = new CameraInfo("0", mockCharacteristicsWithZoom(2.5f)).buildRawData();
+		assertTrue(d.get("min_zoom") instanceof Double);
+		assertTrue(d.get("max_zoom") instanceof Double);
+	}
+
+	@Test
+	public void buildRawData_nullMaxDigitalZoom_defaultsToNoZoom() {
+		Dictionary d = new CameraInfo("0", mockCharacteristicsWithZoom(null)).buildRawData();
+		assertEquals(1.0, d.get("min_zoom"));
+		assertEquals(1.0, d.get("max_zoom"));
+	}
+
 	// -- key completeness -------------------------------------------------
 
 	@Test
@@ -272,5 +320,7 @@ public class CameraInfoTest {
 		assertTrue(d.containsKey("is_front_facing"));
 		assertTrue(d.containsKey("output_sizes"));
 		assertTrue(d.containsKey("sensor_orientation"));
+		assertTrue(d.containsKey("min_zoom"));
+		assertTrue(d.containsKey("max_zoom"));
 	}
 }

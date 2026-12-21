@@ -179,6 +179,25 @@ var request := camera.create_feed_request()
 camera.start(request)
 ```
 
+### Example with zoom
+
+Each camera reports its zoom range in `CameraInfo`. Call `set_zoom()` while the feed is running; the factor is clamped to the camera's range, and `zoom_changed` reports the factor that was applied:
+
+```gdscript
+func _ready():
+	camera.zoom_changed.connect(_on_zoom_changed)
+
+func start_zoomed(info: CameraInfo):
+	camera.start(camera.create_feed_request().set_camera_id(info.get_camera_id()))
+	# Zoom in halfway between the camera's minimum and maximum
+	camera.set_zoom(lerpf(info.get_min_zoom(), info.get_max_zoom(), 0.5))
+
+func _on_zoom_changed(factor: float):
+	print("Zoom is now %.1fx" % factor)
+```
+
+Each feed starts at a zoom factor of `1.0`. Calling `set_zoom()` when no feed is running logs an error and has no effect.
+
 <a name="signals"></a>
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-native-camera/main/addon/src/main/icon.png" width="20"> Signals
@@ -196,6 +215,10 @@ Register listeners on the `NativeCamera` node:
 * `frame_available(frame: FrameInfo)`
 
   * Emitted when a new camera frame is available
+
+* `zoom_changed(factor: float)`
+
+  * Emitted after `set_zoom()` has been applied, with the zoom factor that is now in effect (the requested factor clamped to the camera's zoom range)
 
 <a name="methods"></a>
 
@@ -225,6 +248,10 @@ Register listeners on the `NativeCamera` node:
 
   * Stops the active camera feed
 
+* `set_zoom(factor: float)`
+
+  * Sets the zoom factor of the running camera feed. The factor is clamped to the camera's `get_min_zoom()`–`get_max_zoom()` range, and the applied factor is reported with the `zoom_changed` signal. Each feed starts at `1.0`.
+
 <a name="classes"></a>
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-native-camera/main/addon/src/main/icon.png" width="20"> Classes
@@ -242,6 +269,10 @@ Encapsulates camera metadata provided by the mobile OS.
 * `get_output_sizes() -> Array[FrameSize]`
 * `get_sensor_orientation() -> int`
   * Returns the clockwise angle in degrees (`0`, `90`, `180`, or `270`) that the camera sensor image must be rotated to be upright when the device is held in its natural (portrait) orientation. This value is a fixed hardware property of the camera and does not change with device rotation. Defaults to `0` when the value is unavailable (e.g. on emulators). Useful when implementing custom frame processing that needs to account for sensor mounting angle independently of device orientation.
+* `get_min_zoom() -> float`
+  * Returns the smallest zoom factor the camera supports. This is `1.0` on most cameras, and can be lower (for example `0.5`) on Android devices whose camera has an ultra-wide lens. Defaults to `1.0` when the value is unavailable.
+* `get_max_zoom() -> float`
+  * Returns the largest zoom factor the camera supports. Defaults to `1.0` (no zoom) when the value is unavailable.
 
 ### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-native-camera/main/addon/src/main/icon.png" width="16"> FeedRequest
 
@@ -326,6 +357,10 @@ When `auto_upright` is enabled the plugin reads the camera's `SENSOR_ORIENTATION
 
 Front cameras use addition rather than subtraction because their sensor image is horizontally mirrored, so the sensor and device rotations reinforce each other.
 
+**Zoom on Android:**
+
+On Android 11 (API 30) and later, the zoom range comes from `CONTROL_ZOOM_RATIO_RANGE` and zoom is applied with `CONTROL_ZOOM_RATIO`. On older versions, the range is `1.0` to `SCALER_AVAILABLE_MAX_DIGITAL_ZOOM`, and zoom is applied by cropping the center of the sensor with `SCALER_CROP_REGION`.
+
 **Troubleshooting:**
 
 * Logs (Linux/macOS): `adb logcat | grep godot`
@@ -355,6 +390,10 @@ When `auto_upright` is enabled the plugin subscribes to `UIDevice.orientationDid
 | `.faceUp` / `.faceDown` / `.unknown` | 90° *(portrait fallback)* | 90° *(portrait fallback)* |
 
 Front and back cameras produce mirrored values in the landscape cases because the front sensor image is horizontally flipped relative to the back sensor. Portrait orientations are the same for both camera types because the mirror axis does not interact with a 90°/270° rotation.
+
+**Zoom on iOS:**
+
+The zoom range comes from the capture device's `minAvailableVideoZoomFactor` and `maxAvailableVideoZoomFactor`, and zoom is applied by setting `videoZoomFactor`.
 
 <br>
 

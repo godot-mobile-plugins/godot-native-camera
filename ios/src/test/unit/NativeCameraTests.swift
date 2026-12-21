@@ -542,3 +542,69 @@ final class NativeCameraLifecycleTests: XCTestCase {
 		XCTAssertNil(camera.onPermissionResult)
 	}
 }
+
+// MARK: - NativeCamera Zoom Tests
+
+/// Tests for zoom clamping and `setZoom(_:)`.
+///
+/// `setZoom(_:)` needs a running capture session to change the zoom, which the
+/// Simulator can't provide; these tests cover clamping and the no-feed path.
+final class NativeCameraZoomTests: XCTestCase {
+
+	func test_clampZoom_withinRange_isUnchanged() {
+		XCTAssertEqual(NativeCamera.clampZoom(2.5, min: 1.0, max: 10.0), 2.5)
+	}
+
+	func test_clampZoom_belowMinimum_returnsMinimum() {
+		XCTAssertEqual(NativeCamera.clampZoom(0.2, min: 1.0, max: 10.0), 1.0)
+	}
+
+	func test_clampZoom_aboveMaximum_returnsMaximum() {
+		XCTAssertEqual(NativeCamera.clampZoom(25.0, min: 1.0, max: 10.0), 10.0)
+	}
+
+	func test_clampZoom_minimumBelowOne_allowsWideAngle() {
+		XCTAssertEqual(NativeCamera.clampZoom(0.5, min: 0.5, max: 6.0), 0.5)
+	}
+
+	func test_clampZoom_nan_returnsDefaultZoom() {
+		XCTAssertEqual(NativeCamera.clampZoom(.nan, min: 1.0, max: 10.0), 1.0)
+	}
+
+	func test_clampZoom_invertedRange_returnsMinimum() {
+		XCTAssertEqual(NativeCamera.clampZoom(3.0, min: 2.0, max: 1.0), 2.0)
+	}
+
+	func test_cameraInfo_zoomRange_isStoredAtInit() throws {
+		let dev = AVCaptureDevice.default(for: .video)
+		try XCTSkipIf(dev == nil, "No camera available on this host")
+		let info = CameraInfo(id: "cam0", device: dev!, outputSizes: [], sensorOrientation: 90,
+				minZoom: 0.5, maxZoom: 8.0)
+		XCTAssertEqual(info.minZoom, 0.5)
+		XCTAssertEqual(info.maxZoom, 8.0)
+	}
+
+	func test_cameraInfo_maxZoomBelowMinimum_isRaisedToMinimum() throws {
+		let dev = AVCaptureDevice.default(for: .video)
+		try XCTSkipIf(dev == nil, "No camera available on this host")
+		let info = CameraInfo(id: "cam0", device: dev!, outputSizes: [], sensorOrientation: 90,
+				minZoom: 2.0, maxZoom: 1.0)
+		XCTAssertEqual(info.maxZoom, 2.0)
+	}
+
+	func test_setZoom_withoutRunningFeed_reportsErrorAndNoZoomChange() {
+		let camera = NativeCamera()
+		let errorReported = expectation(description: "onError called")
+		var zoomChanged = false
+		camera.onZoomChanged = { _ in zoomChanged = true }
+		camera.onError = { message in
+			XCTAssertTrue(message.contains("not running"))
+			errorReported.fulfill()
+		}
+
+		camera.setZoom(2.0)
+
+		wait(for: [errorReported], timeout: 2.0)
+		XCTAssertFalse(zoomChanged, "onZoomChanged must not be called without a running feed")
+	}
+}

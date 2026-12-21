@@ -20,6 +20,7 @@ const NATIVE_SIGNALS: Dictionary = {
 	"camera_permission_granted": 0,
 	"camera_permission_denied": 0,
 	"frame_available": 1,
+	"zoom_changed": 1,
 }
 
 
@@ -30,6 +31,7 @@ class FakeSingleton:
 	signal camera_permission_granted
 	signal camera_permission_denied
 	signal frame_available(data: Dictionary)
+	signal zoom_changed(factor: float)
 
 	var calls: Array = []
 	var cameras: Array = []
@@ -50,6 +52,9 @@ class FakeSingleton:
 
 	func stop() -> void:
 		calls.append(["stop"])
+
+	func set_zoom(a_factor: float) -> void:
+		calls.append(["set_zoom", a_factor])
 
 
 var _node: NativeCamera
@@ -84,7 +89,8 @@ func test_methods_fail_safely_without_native_plugin() -> void:
 	_node.request_camera_permission()
 	_node.start(_node.create_feed_request())
 	_node.stop()
-	expect_error(NOT_INITIALIZED, 5)
+	_node.set_zoom(2.0)
+	expect_error(NOT_INITIALIZED, 6)
 
 
 func test_application_resumed_retries_singleton_lookup() -> void:
@@ -100,6 +106,9 @@ func test_signals_are_declared() -> void:
 	var __frame_args: Array = _signal_args("frame_available")
 	if __frame_args.size() == 1:
 		assert_eq(__frame_args[0].type, TYPE_OBJECT, "frame_available argument must be an object")
+	var __zoom_args: Array = _signal_args("zoom_changed")
+	if __zoom_args.size() == 1:
+		assert_eq(__zoom_args[0].type, TYPE_FLOAT, "zoom_changed argument must be a float")
 
 
 func test_feed_request_defaults() -> void:
@@ -181,11 +190,15 @@ func test_camera_info_reads_native_keys() -> void:
 		"is_front_facing": true,
 		"output_sizes": [{"width": 1920, "height": 1080}, {"width": 640, "height": 480}],
 		"sensor_orientation": 270,
+		"min_zoom": 0.5,
+		"max_zoom": 10.0,
 	}
 	var __info: CameraInfo = CameraInfo.new(__data)
 	assert_eq(__info.get_camera_id(), "0")
 	assert_true(__info.is_front_facing(), "is_front_facing must be read from the native data")
 	assert_eq(__info.get_sensor_orientation(), 270)
+	assert_eq(__info.get_min_zoom(), 0.5)
+	assert_eq(__info.get_max_zoom(), 10.0)
 	var __sizes: Array[FrameSize] = __info.get_output_sizes()
 	assert_eq(__sizes.size(), 2)
 	if __sizes.size() == 2:
@@ -198,6 +211,8 @@ func test_camera_info_defaults_for_missing_keys() -> void:
 	assert_eq(__info.get_camera_id(), "")
 	assert_false(__info.is_front_facing(), "is_front_facing must default to false")
 	assert_eq(__info.get_sensor_orientation(), 0)
+	assert_eq(__info.get_min_zoom(), 1.0)
+	assert_eq(__info.get_max_zoom(), 1.0)
 	assert_true(__info.get_output_sizes().is_empty(), "no output sizes expected")
 
 
@@ -244,6 +259,7 @@ func test_methods_forward_to_native_singleton() -> void:
 	assert_true(_node.has_camera_permission(), "the native result must be returned")
 	_node.request_camera_permission()
 	_node.start(__request)
+	_node.set_zoom(2.5)
 	_node.stop()
 	assert_eq(
 		_fake.calls,
@@ -251,6 +267,7 @@ func test_methods_forward_to_native_singleton() -> void:
 			["has_camera_permission"],
 			["request_camera_permission"],
 			["start", __request.get_raw_data()],
+			["set_zoom", 2.5],
 			["stop"],
 		]
 	)
@@ -278,6 +295,7 @@ func test_native_signals_are_re_emitted() -> void:
 	_fake.camera_permission_granted.emit()
 	_fake.camera_permission_denied.emit()
 	_fake.frame_available.emit({"buffer": PackedByteArray([7]), "width": 1, "height": 1, "rotation": 180})
+	_fake.zoom_changed.emit(3.5)
 	assert_eq(__received.size(), NATIVE_SIGNALS.size(), "every native signal must be re-emitted")
 	if __received.size() == NATIVE_SIGNALS.size():
 		assert_eq(__received[0], ["camera_permission_granted", []])
@@ -288,6 +306,7 @@ func test_native_signals_are_re_emitted() -> void:
 		if __frame is FrameInfo:
 			assert_eq(__frame.get_buffer(), PackedByteArray([7]))
 			assert_eq(__frame.get_rotation(), 180)
+		assert_eq(__received[3], ["zoom_changed", [3.5]], "the applied zoom factor must be passed on")
 
 
 func _add_node() -> void:

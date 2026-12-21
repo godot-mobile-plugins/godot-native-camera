@@ -16,6 +16,8 @@ extends Node
 @onready var vertical_mirror_cb: CheckButton = %VerticalMirrorCB
 @onready var frame_skip_slider: HSlider = %FrameSkipHBC/SkipHSlider
 @onready var frame_skip_label: Label = %FrameSkipHBC/ValueLabel
+@onready var zoom_slider: HSlider = %ZoomHBC/ZoomHSlider
+@onready var zoom_label: Label = %ZoomHBC/ValueLabel
 @onready var request_permission_button := %PermissionButton as Button
 @onready var get_cameras_button := %GetButton as Button
 @onready var start_camera_button := %StartButton as Button
@@ -28,6 +30,7 @@ var _cameras: Dictionary[String, CameraInfo]
 var _camera_texture: ImageTexture = null
 
 var _active_texture_rect: TextureRect
+var _is_feed_running: bool = false
 
 
 func _ready() -> void:
@@ -55,11 +58,13 @@ func _on_get_button_pressed() -> void:
 		_cameras[__camera_info.get_camera_id()] = __camera_info
 		_print_to_screen(
 			(
-				"Camera %s: front-facing?=%s, sensorOrientation=%d"
+				"Camera %s: front-facing?=%s, sensorOrientation=%d, zoom=%.1fx-%.1fx"
 				% [
 					__camera_info.get_camera_id(),
 					str(__camera_info.is_front_facing()),
-					__camera_info.get_sensor_orientation()
+					__camera_info.get_sensor_orientation(),
+					__camera_info.get_min_zoom(),
+					__camera_info.get_max_zoom()
 				]
 			)
 		)
@@ -87,6 +92,9 @@ func _update_selected_camera_info(camera_id: String) -> void:
 			facing_label.text = "FRONT"
 		else:
 			facing_label.text = "BACK"
+		zoom_slider.min_value = __selected_camera.get_min_zoom()
+		zoom_slider.max_value = __selected_camera.get_max_zoom()
+		_reset_zoom_slider()
 	else:
 		_print_to_screen("Camera %d not found" % camera_id, true)
 
@@ -97,6 +105,17 @@ func _on_rotation_h_slider_value_changed(value: float) -> void:
 
 func _on_skip_h_slider_value_changed(value: float) -> void:
 	frame_skip_label.text = str(int(value))
+
+
+func _on_zoom_h_slider_value_changed(value: float) -> void:
+	if _is_feed_running:
+		camera_node.set_zoom(value)
+
+
+func _reset_zoom_slider() -> void:
+	# Each feed starts at a zoom factor of 1.0
+	zoom_slider.set_value_no_signal(clampf(1.0, zoom_slider.min_value, zoom_slider.max_value))
+	zoom_label.text = "%.1fx" % zoom_slider.value
 
 
 func _on_start_button_pressed() -> void:
@@ -114,6 +133,9 @@ func _on_start_button_pressed() -> void:
 			. set_mirror_vertical(vertical_mirror_cb.button_pressed)
 		)
 	)
+	_is_feed_running = true
+	_reset_zoom_slider()
+	zoom_slider.editable = true
 	_print_to_screen(
 		(
 			"Camera started [id: %s, rot: %.1f, gray?:%s]"
@@ -124,6 +146,8 @@ func _on_start_button_pressed() -> void:
 
 func _on_stop_button_pressed() -> void:
 	camera_node.stop()
+	_is_feed_running = false
+	zoom_slider.editable = false
 	# Clear the texture visually so we know it stopped
 	camera_texture_rect.texture = null
 	_camera_texture = null
@@ -138,6 +162,11 @@ func _on_native_camera_frame_available(a_info: FrameInfo) -> void:
 
 	# Force execution on main thread
 	call_deferred("_update_texture", image)
+
+
+func _on_native_camera_zoom_changed(a_factor: float) -> void:
+	zoom_label.text = "%.1fx" % a_factor
+	_print_to_screen("Zoom changed to %.2fx" % a_factor)
 
 
 func _on_native_camera_camera_permission_granted() -> void:

@@ -63,6 +63,18 @@ static inline bool dict_get_bool(const Dictionary &d, const String &key, bool fa
 	return (bool)v;
 }
 
+/// Returns the float value for @p key, or @p fallback if absent/wrong type.
+static inline double dict_get_double(const Dictionary &d, const String &key, double fallback = 0.0) {
+	if (!d.has(key)) {
+		return fallback;
+	}
+	Variant v = d[key];
+	if (v.get_type() != Variant::FLOAT) {
+		return fallback;
+	}
+	return (double)v;
+}
+
 // ---------------------------------------------------------------------------
 // XCTAssert wrappers for Godot types
 // ---------------------------------------------------------------------------

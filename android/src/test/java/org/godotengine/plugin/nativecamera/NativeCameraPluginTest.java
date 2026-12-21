@@ -103,8 +103,8 @@ public class NativeCameraPluginTest {
 	}
 
 	@Test
-	public void getPluginSignals_containsThreeSignals() {
-		assertEquals(3, plugin.getPluginSignals().size());
+	public void getPluginSignals_containsFourSignals() {
+		assertEquals(4, plugin.getPluginSignals().size());
 	}
 
 	@Test
@@ -123,6 +123,12 @@ public class NativeCameraPluginTest {
 	public void getPluginSignals_containsFrameAvailable() {
 		assertTrue(plugin.getPluginSignals().stream()
 				.anyMatch(s -> s.getName().equals("frame_available")));
+	}
+
+	@Test
+	public void getPluginSignals_containsZoomChanged() {
+		assertTrue(plugin.getPluginSignals().stream()
+				.anyMatch(s -> s.getName().equals("zoom_changed")));
 	}
 
 	// -- has_camera_permission ---------------------------------------------
@@ -221,6 +227,24 @@ public class NativeCameraPluginTest {
 				NativeCameraPlugin.class.getDeclaredField("running");
 		runningField.setAccessible(true);
 		assertFalse((Boolean) runningField.get(plugin));
+	}
+
+	// -- set_zoom ------------------------------------------------------------
+
+	@Test
+	public void setZoom_whenNotRunning_doesNotQueueZoom() throws Exception {
+		plugin.set_zoom(2.0f);
+
+		java.lang.reflect.Field pendingField =
+				NativeCameraPlugin.class.getDeclaredField("zoomPending");
+		pendingField.setAccessible(true);
+		assertFalse((Boolean) pendingField.get(plugin));
+	}
+
+	@Test
+	public void setZoom_afterStop_doesNotThrow() {
+		plugin.stop();
+		plugin.set_zoom(3.0f);
 	}
 
 	@Test

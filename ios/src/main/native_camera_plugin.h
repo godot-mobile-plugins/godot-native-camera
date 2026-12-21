@@ -15,6 +15,7 @@
 extern const String CAMERA_PERMISSION_GRANTED_SIGNAL;
 extern const String CAMERA_PERMISSION_DENIED_SIGNAL;
 extern const String FRAME_AVAILABLE_SIGNAL;
+extern const String ZOOM_CHANGED_SIGNAL;
 
 // Notes for plugin authors targeting Godot 4.8+:
 // - GDCLASS types are no longer copy-assignable (the macro deletes operator=).
@@ -36,6 +37,7 @@ public:
 	Array get_all_cameras();
 	void start(Dictionary requestDict);
 	void stop();
+	void set_zoom(double factor);
 
 	NativeCameraPlugin();
 	~NativeCameraPlugin();

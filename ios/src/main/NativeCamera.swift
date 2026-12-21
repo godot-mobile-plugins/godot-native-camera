@@ -10,6 +10,8 @@ import UIKit
 
 	@objc public var onFrameAvailable: ((FrameInfo) -> Void)?
 	@objc public var onPermissionResult: ((Bool) -> Void)?
+	@objc public var onZoomChanged: ((Double) -> Void)?
+	@objc public var onError: ((String) -> Void)?
 
 	@objc static let bufferKey = "buffer"
 	@objc static let widthKey = "width"
@@ -23,6 +25,8 @@ import UIKit
 
 	private var captureSession: AVCaptureSession?
 	private var videoOutput: AVCaptureVideoDataOutput?
+	/// Capture device of the running feed; accessed only on sessionQueue.
+	private var captureDevice: AVCaptureDevice?
 	private let sessionQueue = DispatchQueue(label: "camera_session_queue")
 
 	private var frameRequest: FrameRequest?
@@ -75,7 +79,9 @@ import UIKit
 			}
 			let so = NativeCamera.deriveSensorOrientation(from: device)
 			return CameraInfo(id: device.uniqueID, device: device, outputSizes: sizes,
-					sensorOrientation: so)
+					sensorOrientation: so,
+					minZoom: Double(device.minAvailableVideoZoomFactor),
+					maxZoom: Double(device.maxAvailableVideoZoomFactor))
 		}
 	}
 
@@ -125,6 +131,7 @@ import UIKit
 			self.captureSession?.stopRunning()
 			self.captureSession = nil
 			self.videoOutput = nil
+			self.captureDevice = nil
 
 			// Store the request and reset counter
 			self.frameRequest = request
@@ -153,9 +160,15 @@ import UIKit
 			}
 
 			session.commitConfiguration()
+
+			// Each feed starts without zoom, as on Android. Done after committing the
+			// configuration, which can change the device's active format.
+			NativeCamera.applyZoom(NativeCamera.defaultZoom, to: device)
+
 			session.startRunning()
 			self.captureSession = session
 			self.videoOutput = output
+			self.captureDevice = device
 		}
 	}
 
@@ -164,6 +177,7 @@ import UIKit
 			self.captureSession?.stopRunning()
 			self.captureSession = nil
 			self.videoOutput = nil
+			self.captureDevice = nil
 		}
 
 		// Mirror the main-thread setup from start().
@@ -176,6 +190,60 @@ import UIKit
 			)
 			UIDevice.current.endGeneratingDeviceOrientationNotifications()
 		}
+	}
+
+	static let defaultZoom: Double = 1.0
+
+	/// Sets the zoom factor of the running feed. The factor is clamped to the camera's
+	/// `minAvailableVideoZoomFactor`...`maxAvailableVideoZoomFactor`, and the applied factor is
+	/// reported with `onZoomChanged` on the main thread.
+	///
+	/// Runs on `sessionQueue`, after any pending `start(request:)`, so calling it right after
+	/// `start(request:)` zooms the new feed.
+	@objc public func setZoom(_ factor: Double) {
+		sessionQueue.async {
+			guard let device = self.captureDevice else {
+				DispatchQueue.main.async {
+					self.onError?("set_zoom(): Camera feed is not running")
+				}
+				return
+			}
+
+			guard let applied = NativeCamera.applyZoom(factor, to: device) else {
+				DispatchQueue.main.async {
+					self.onError?("set_zoom(): Failed to lock the camera for configuration")
+				}
+				return
+			}
+
+			DispatchQueue.main.async {
+				self.onZoomChanged?(applied)
+			}
+		}
+	}
+
+	/// Clamps `factor` to the zoom range of `device` and applies it.
+	///
+	/// - Returns: The applied zoom factor, or `nil` if the device couldn't be locked for configuration.
+	@discardableResult
+	internal static func applyZoom(_ factor: Double, to device: AVCaptureDevice) -> Double? {
+		let clamped = clampZoom(factor, min: Double(device.minAvailableVideoZoomFactor),
+				max: Double(device.maxAvailableVideoZoomFactor))
+		do {
+			try device.lockForConfiguration()
+		} catch {
+			return nil
+		}
+		device.videoZoomFactor = CGFloat(clamped)
+		device.unlockForConfiguration()
+		return Double(device.videoZoomFactor)
+	}
+
+	/// Clamps a requested zoom factor to `min...max`. NaN is treated as the default zoom (1.0).
+	internal static func clampZoom(_ factor: Double, min minZoom: Double, max maxZoom: Double) -> Double {
+		let requested = factor.isNaN ? defaultZoom : factor
+		let upper = Swift.max(minZoom, maxZoom)
+		return Swift.min(upper, Swift.max(minZoom, requested))
 	}
 
 	/// Called on the main thread whenever the device physical orientation changes.

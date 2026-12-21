@@ -9,6 +9,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.ImageFormat;
+import android.graphics.Rect;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
@@ -46,6 +47,7 @@ import org.godotengine.godot.plugin.UsedByGodot;
 import org.godotengine.plugin.nativecamera.model.CameraInfo;
 import org.godotengine.plugin.nativecamera.model.FeedRequest;
 import org.godotengine.plugin.nativecamera.model.FrameInfo;
+import org.godotengine.plugin.nativecamera.model.ZoomRange;
 
 
 /**
@@ -76,6 +78,7 @@ public class NativeCameraPlugin extends GodotPlugin {
 	private static final SignalInfo CAMERA_PERMISSION_GRANTED_SIGNAL = new SignalInfo("camera_permission_granted");
 	private static final SignalInfo CAMERA_PERMISSION_DENIED_SIGNAL = new SignalInfo("camera_permission_denied");
 	private static final SignalInfo FRAME_AVAILABLE_SIGNAL = new SignalInfo("frame_available", Dictionary.class);
+	private static final SignalInfo ZOOM_CHANGED_SIGNAL = new SignalInfo("zoom_changed", Double.class);
 
 	private static final int CAMERA_PERMISSION_REQUEST = 1001;
 
@@ -118,6 +121,24 @@ public class NativeCameraPlugin extends GodotPlugin {
 	 */
 	private volatile boolean isFrontFacingCamera;
 
+	/** Zoom range of the active camera; read in {@link #openCamera}. */
+	private volatile ZoomRange zoomRange = new ZoomRange(ZoomRange.DEFAULT_ZOOM, ZoomRange.DEFAULT_ZOOM, false);
+
+	/** Sensor active array of the active camera, used to compute the crop region before API 30. */
+	private volatile Rect activeArraySize;
+
+	/** Zoom factor most recently requested with {@link #set_zoom}; reset to 1.0 by {@link #start}. */
+	private volatile float requestedZoom = ZoomRange.DEFAULT_ZOOM;
+
+	/**
+	 * True when {@link #set_zoom} was called and the zoom hasn't been applied yet, for example
+	 * because the capture session was still being configured.
+	 */
+	private volatile boolean zoomPending = false;
+
+	/** Builder of the repeating capture request; rebuilt with a new zoom by {@link #applyZoom}. */
+	private volatile CaptureRequest.Builder previewRequestBuilder;
+
 	private int frameCounter = 0;
 
 	private volatile boolean running = false;
@@ -137,6 +158,7 @@ public class NativeCameraPlugin extends GodotPlugin {
 		signals.add(CAMERA_PERMISSION_GRANTED_SIGNAL);
 		signals.add(CAMERA_PERMISSION_DENIED_SIGNAL);
 		signals.add(FRAME_AVAILABLE_SIGNAL);
+		signals.add(ZOOM_CHANGED_SIGNAL);
 		return signals;
 	}
 
@@ -222,12 +244,34 @@ public class NativeCameraPlugin extends GodotPlugin {
 		scaleWidth = feedRequest.getScaleWidth();
 		scaleHeight = feedRequest.getScaleHeight();
 		autoUpright = feedRequest.isAutoUpright();
+		requestedZoom = ZoomRange.DEFAULT_ZOOM;
+		zoomPending = false;
 		openCamera(feedRequest);
+	}
+
+	/**
+	 * Sets the zoom factor of the running camera feed. The factor is clamped to the camera's
+	 * zoom range, and the applied value is emitted with the {@code zoom_changed} signal.
+	 * If the capture session is still being configured, the zoom is applied once it is ready.
+	 */
+	@UsedByGodot
+	public void set_zoom(float factor) {
+		Handler handler = bgHandler;
+		if (!running || handler == null) {
+			Log.e(LOG_TAG, "set_zoom(): Camera feed is not running");
+			return;
+		}
+
+		requestedZoom = factor;
+		zoomPending = true;
+		handler.post(this::applyPendingZoom);
 	}
 
 	@UsedByGodot
 	public void stop() {
 		running = false; // Immediate stop flag
+		zoomPending = false;
+		previewRequestBuilder = null;
 		if (session != null) {
 			session.close();
 			session = null;
@@ -278,9 +322,13 @@ public class NativeCameraPlugin extends GodotPlugin {
 			Integer lensFacing = characteristics.get(CameraCharacteristics.LENS_FACING);
 			isFrontFacingCamera = (lensFacing != null && lensFacing == CameraCharacteristics.LENS_FACING_FRONT);
 
+			zoomRange = ZoomRange.fromCharacteristics(characteristics, Build.VERSION.SDK_INT);
+			activeArraySize = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+
 			Log.d(LOG_TAG, String.format(
-					"openCamera(): sensorOrientation=%d, isFrontFacing=%b, autoUpright=%b",
-					sensorOrientation, isFrontFacingCamera, autoUpright));
+					"openCamera(): sensorOrientation=%d, isFrontFacing=%b, autoUpright=%b, zoom=%.2f-%.2f",
+					sensorOrientation, isFrontFacingCamera, autoUpright,
+					zoomRange.getMinZoom(), zoomRange.getMaxZoom()));
 
 			reader = ImageReader.newInstance(request.getWidth(), request.getHeight(), ImageFormat.YUV_420_888, 2);
 			reader.setOnImageAvailableListener(this::onImageAvailable, bgHandler);
@@ -420,7 +468,11 @@ public class NativeCameraPlugin extends GodotPlugin {
 						CaptureRequest.Builder req = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
 						req.addTarget(reader.getSurface());
 						req.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+						previewRequestBuilder = req;
 						session.setRepeatingRequest(req.build(), null, bgHandler);
+
+						// Apply a zoom requested while the session was being configured
+						applyPendingZoom();
 					} catch (CameraAccessException e) {
 						e.printStackTrace();
 					}
@@ -430,6 +482,54 @@ public class NativeCameraPlugin extends GodotPlugin {
 				public void onConfigureFailed(CameraCaptureSession session) {
 				}
 			};
+
+	/**
+	 * Applies the most recently requested zoom to the repeating capture request and emits the
+	 * applied factor. Runs on the camera background thread. Does nothing until the capture
+	 * session is configured; {@code onConfigured} calls it again then.
+	 */
+	private void applyPendingZoom() {
+		CaptureRequest.Builder builder = previewRequestBuilder;
+		CameraCaptureSession activeSession = session;
+		if (!running || !zoomPending || builder == null || activeSession == null) {
+			return;
+		}
+
+		// Clear the flag before reading the factor, so that a set_zoom() call made while this
+		// runs posts another update instead of being lost
+		zoomPending = false;
+		ZoomRange range = zoomRange;
+		float appliedZoom = range.clamp(requestedZoom);
+
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && range.usesZoomRatio()) {
+			builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, appliedZoom);
+		} else {
+			Rect activeArray = activeArraySize;
+			if (activeArray == null) {
+				Log.w(LOG_TAG, "applyPendingZoom(): Sensor active array size unavailable; zoom not applied");
+				appliedZoom = ZoomRange.DEFAULT_ZOOM;
+			} else {
+				int[] crop = ZoomRange.computeCropRegion(activeArray.width(), activeArray.height(), appliedZoom);
+				builder.set(CaptureRequest.SCALER_CROP_REGION, new Rect(crop[0], crop[1], crop[2], crop[3]));
+			}
+		}
+
+		try {
+			activeSession.setRepeatingRequest(builder.build(), null, bgHandler);
+		} catch (CameraAccessException | IllegalStateException e) {
+			Log.e(LOG_TAG, "applyPendingZoom(): Failed to apply zoom", e);
+			return;
+		}
+
+		emitZoomChanged(appliedZoom);
+	}
+
+	void emitZoomChanged(float factor) {
+		Log.d(LOG_TAG, String.format("emitZoomChanged(): Zoom factor: %.2f", factor));
+
+		// Run on Android UI thread -> Godot main thread, like frame_available
+		getActivity().runOnUiThread(() -> emitSignal(ZOOM_CHANGED_SIGNAL.getName(), (double) factor));
+	}
 
 	private void onImageAvailable(ImageReader reader) {
 		if (!running) {
