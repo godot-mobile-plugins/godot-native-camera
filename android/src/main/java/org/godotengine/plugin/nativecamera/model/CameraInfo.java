@@ -26,6 +26,7 @@ public class CameraInfo {
 	private static final String DATA_SENSOR_ORIENTATION_PROPERTY = "sensor_orientation";
 	private static final String DATA_MIN_ZOOM_PROPERTY = "min_zoom";
 	private static final String DATA_MAX_ZOOM_PROPERTY = "max_zoom";
+	private static final String DATA_HAS_FLASH_PROPERTY = "has_flash";
 
 	private String cameraId;
 	private CameraCharacteristics characteristics;
@@ -71,6 +72,9 @@ public class CameraInfo {
 		ZoomRange zoomRange = ZoomRange.fromCharacteristics(characteristics, Build.VERSION.SDK_INT);
 		dict.put(DATA_MIN_ZOOM_PROPERTY, (double) zoomRange.getMinZoom());
 		dict.put(DATA_MAX_ZOOM_PROPERTY, (double) zoomRange.getMaxZoom());
+
+		Boolean flashAvailable = characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+		dict.put(DATA_HAS_FLASH_PROPERTY, Boolean.TRUE.equals(flashAvailable));
 
 		return dict;
 	}

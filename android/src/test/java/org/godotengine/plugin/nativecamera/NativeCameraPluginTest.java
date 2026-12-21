@@ -241,6 +241,28 @@ public class NativeCameraPluginTest {
 		assertFalse((Boolean) pendingField.get(plugin));
 	}
 
+	// -- set_flashlight -------------------------------------------------------
+
+	@Test
+	public void setFlashlight_whenNotRunning_doesNotQueueFlashlight() throws Exception {
+		plugin.set_flashlight(true);
+
+		java.lang.reflect.Field pendingField =
+				NativeCameraPlugin.class.getDeclaredField("flashlightPending");
+		pendingField.setAccessible(true);
+		assertFalse((Boolean) pendingField.get(plugin));
+
+		java.lang.reflect.Field onField = NativeCameraPlugin.class.getDeclaredField("flashlightOn");
+		onField.setAccessible(true);
+		assertFalse((Boolean) onField.get(plugin));
+	}
+
+	@Test
+	public void setFlashlight_afterStop_doesNotThrow() {
+		plugin.stop();
+		plugin.set_flashlight(false);
+	}
+
 	@Test
 	public void setZoom_afterStop_doesNotThrow() {
 		plugin.stop();

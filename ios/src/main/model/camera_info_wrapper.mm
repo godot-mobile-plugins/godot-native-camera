@@ -14,6 +14,7 @@ static String const kOutputSizesProperty = "output_sizes";
 static String const kSensorOrientationProperty = "sensor_orientation";
 static String const kMinZoomProperty = "min_zoom";
 static String const kMaxZoomProperty = "max_zoom";
+static String const kHasFlashProperty = "has_flash";
 
 - (instancetype)initWithCameraInfo:(CameraInfo *)cameraInfo {
 	self = [super init];
@@ -48,6 +49,8 @@ static String const kMaxZoomProperty = "max_zoom";
 
 	dict[kMinZoomProperty] = (double)self.cameraInfo.minZoom;
 	dict[kMaxZoomProperty] = (double)self.cameraInfo.maxZoom;
+
+	dict[kHasFlashProperty] = (bool)self.cameraInfo.hasFlash;
 
 	return dict;
 }

@@ -28,23 +28,35 @@ import Foundation
 	/// The largest zoom factor the camera supports (`maxAvailableVideoZoomFactor`).
 	@objc let maxZoom: Double
 
-	@objc(initWithId:device:outputSizes:sensorOrientation:minZoom:maxZoom:)
+	/// Whether the camera has a torch that can be used as a flashlight (`hasTorch`).
+	@objc let hasFlash: Bool
+
+	@objc(initWithId:device:outputSizes:sensorOrientation:minZoom:maxZoom:hasFlash:)
 	init(id cameraId: String, device: AVCaptureDevice, outputSizes: [FrameSize], sensorOrientation: Int,
-			minZoom: Double, maxZoom: Double) {
+			minZoom: Double, maxZoom: Double, hasFlash: Bool) {
 		self.id = cameraId
 		self.device = device
 		self.outputSizes = outputSizes
 		self.sensorOrientation = sensorOrientation
 		self.minZoom = minZoom
 		self.maxZoom = max(minZoom, maxZoom)
+		self.hasFlash = hasFlash
 		super.init()
 	}
 
-	/// Creates a camera info with a zoom range of 1.0 (no zoom).
+	/// Creates a camera info without a flash.
+	@objc(initWithId:device:outputSizes:sensorOrientation:minZoom:maxZoom:)
+	convenience init(id cameraId: String, device: AVCaptureDevice, outputSizes: [FrameSize],
+			sensorOrientation: Int, minZoom: Double, maxZoom: Double) {
+		self.init(id: cameraId, device: device, outputSizes: outputSizes, sensorOrientation: sensorOrientation,
+				minZoom: minZoom, maxZoom: maxZoom, hasFlash: false)
+	}
+
+	/// Creates a camera info with a zoom range of 1.0 (no zoom) and without a flash.
 	@objc(initWithId:device:outputSizes:sensorOrientation:)
 	convenience init(id cameraId: String, device: AVCaptureDevice, outputSizes: [FrameSize],
 			sensorOrientation: Int) {
 		self.init(id: cameraId, device: device, outputSizes: outputSizes, sensorOrientation: sensorOrientation,
-				minZoom: 1.0, maxZoom: 1.0)
+				minZoom: 1.0, maxZoom: 1.0, hasFlash: false)
 	}
 }

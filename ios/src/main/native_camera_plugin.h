@@ -38,6 +38,7 @@ public:
 	void start(Dictionary requestDict);
 	void stop();
 	void set_zoom(double factor);
+	void set_flashlight(bool on);
 
 	NativeCameraPlugin();
 	~NativeCameraPlugin();

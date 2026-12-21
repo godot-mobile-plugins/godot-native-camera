@@ -10,6 +10,7 @@ const DATA_OUTPUT_SIZES_PROPERTY := &"output_sizes"
 const DATA_SENSOR_ORIENTATION_PROPERTY := &"sensor_orientation"
 const DATA_MIN_ZOOM_PROPERTY := &"min_zoom"
 const DATA_MAX_ZOOM_PROPERTY := &"max_zoom"
+const DATA_HAS_FLASH_PROPERTY := &"has_flash"
 
 var _data: Dictionary
 
@@ -53,3 +54,9 @@ func get_min_zoom() -> float:
 ## when the value is unavailable.
 func get_max_zoom() -> float:
 	return _data[DATA_MAX_ZOOM_PROPERTY] if _data.has(DATA_MAX_ZOOM_PROPERTY) else 1.0
+
+
+## Returns whether the camera has a flash that can be used as a flashlight (torch). Defaults to
+## [code]false[/code] when the value is unavailable.
+func has_flash() -> bool:
+	return _data[DATA_HAS_FLASH_PROPERTY] if _data.has(DATA_HAS_FLASH_PROPERTY) else false

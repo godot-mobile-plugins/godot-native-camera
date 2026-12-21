@@ -155,6 +155,15 @@ func set_zoom(a_factor: float) -> void:
 		GmpLogger.log_error("%s plugin not initialized" % PLUGIN_SINGLETON_NAME)
 
 
+## Turns the flashlight (torch) of the running camera feed on or off. Has no effect on cameras
+## without a flash; see [method CameraInfo.has_flash]. Each feed starts with the flashlight off.
+func set_flashlight(a_on: bool) -> void:
+	if _plugin_singleton:
+		_plugin_singleton.set_flashlight(a_on)
+	else:
+		GmpLogger.log_error("%s plugin not initialized" % PLUGIN_SINGLETON_NAME)
+
+
 func _on_camera_permission_granted() -> void:
 	camera_permission_granted.emit()
 
