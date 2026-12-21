@@ -1555,7 +1555,7 @@ Several workflows reference local composite actions under `.github/actions/` rat
 ./script/install.sh -t /path/to/your/project -z /path/to/NativeCameraPlugin-*.zip
 
 # Example
-./script/install.sh -t ~/MyGame -z release/NativeCameraPlugin-Multi-v3.0.zip
+./script/install.sh -t ~/MyGame -z release/NativeCameraPlugin-Multi-v4.0.zip
 ```
 
 ---
