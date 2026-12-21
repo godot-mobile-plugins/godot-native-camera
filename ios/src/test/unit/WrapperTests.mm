@@ -406,13 +406,42 @@ static CameraInfo *make_camera_info_without_device(
 	XCTAssertEqualWithAccuracy(dict_get_double(d, String("max_zoom"), -1.0), 1.0, 0.0001);
 }
 
-- (void)test_buildRawData_exactlySixKeys {
+// MARK: has_flash
+
+- (void)test_buildRawData_hasFlashTrue_isPreserved {
+	AVCaptureDevice *dev = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
+	if (!dev) {
+		XCTSkip(@"No camera available on this host");
+	}
+	CameraInfo *info = [[CameraInfo alloc] initWithId:@"id"
+											   device:dev
+										  outputSizes:@[]
+									sensorOrientation:90
+											  minZoom:1.0
+											  maxZoom:1.0
+											 hasFlash:YES];
+	Dictionary d = [[CameraInfoWrapper alloc] initWithCameraInfo:info].buildRawData;
+	XCTAssertTrue(dict_get_bool(d, String("has_flash"), false));
+}
+
+- (void)test_buildRawData_hasFlash_defaultsToFalse {
 	AVCaptureDevice *dev = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
 	if (!dev) {
 		XCTSkip(@"No camera available on this host");
 	}
 	CameraInfo *info = [[CameraInfo alloc] initWithId:@"id" device:dev outputSizes:@[] sensorOrientation:90];
-	XCTAssertEqual([[CameraInfoWrapper alloc] initWithCameraInfo:info].buildRawData.size(), 6);
+	Dictionary d = [[CameraInfoWrapper alloc] initWithCameraInfo:info].buildRawData;
+	XCTAssertDictHasKey(d, String("has_flash"));
+	XCTAssertFalse(dict_get_bool(d, String("has_flash"), true));
+}
+
+- (void)test_buildRawData_exactlySevenKeys {
+	AVCaptureDevice *dev = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
+	if (!dev) {
+		XCTSkip(@"No camera available on this host");
+	}
+	CameraInfo *info = [[CameraInfo alloc] initWithId:@"id" device:dev outputSizes:@[] sensorOrientation:90];
+	XCTAssertEqual([[CameraInfoWrapper alloc] initWithCameraInfo:info].buildRawData.size(), 7);
 }
 
 @end

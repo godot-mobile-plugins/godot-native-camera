@@ -28,7 +28,7 @@ import static org.mockito.Mockito.when;
  *
  * <p>All Android framework classes are mocked with Mockito — no real Android runtime is required.
  *
- * <p>{@link CameraCharacteristics#get} is called four times in {@link CameraInfo#buildRawData}:
+ * <p>{@link CameraCharacteristics#get} is called five times in {@link CameraInfo#buildRawData}:
  * <ol>
  *   <li>{@link CameraCharacteristics#LENS_FACING}</li>
  *   <li>{@link CameraCharacteristics#SCALER_STREAM_CONFIGURATION_MAP}</li>
@@ -36,8 +36,9 @@ import static org.mockito.Mockito.when;
  *   <li>{@link CameraCharacteristics#SCALER_AVAILABLE_MAX_DIGITAL_ZOOM}, read by {@link ZoomRange}
  *       ({@code Build.VERSION.SDK_INT} is 0 in local unit tests, so the API 30+ zoom ratio range
  *       is not read; {@link ZoomRangeTest} covers it)</li>
+ *   <li>{@link CameraCharacteristics#FLASH_INFO_AVAILABLE}</li>
  * </ol>
- * Each mock helper stubs these four return values in order via chained {@code thenReturn} calls.
+ * Each mock helper stubs these five return values in order via chained {@code thenReturn} calls.
  */
 @ExtendWith(MockitoExtension.class)
 public class CameraInfoTest {
@@ -69,7 +70,8 @@ public class CameraInfoTest {
 				.thenReturn(facing)
 				.thenReturn(map)
 				.thenReturn(sensorOrientation)
-				.thenReturn(MAX_DIGITAL_ZOOM);
+				.thenReturn(MAX_DIGITAL_ZOOM)
+				.thenReturn(true);         // flash available
 
 		when(map.getOutputSizes(ImageFormat.YUV_420_888)).thenReturn(outputSizes);
 
@@ -87,7 +89,8 @@ public class CameraInfoTest {
 				.thenReturn(facing)
 				.thenReturn(null)          // no map
 				.thenReturn(sensorOrientation)
-				.thenReturn(MAX_DIGITAL_ZOOM);
+				.thenReturn(MAX_DIGITAL_ZOOM)
+				.thenReturn(true);         // flash available
 
 		return chars;
 	}
@@ -105,7 +108,8 @@ public class CameraInfoTest {
 				.thenReturn(null)          // null facing
 				.thenReturn(map)
 				.thenReturn(sensorOrientation)
-				.thenReturn(MAX_DIGITAL_ZOOM);
+				.thenReturn(MAX_DIGITAL_ZOOM)
+				.thenReturn(true);         // flash available
 
 		when(map.getOutputSizes(ImageFormat.YUV_420_888)).thenReturn(outputSizes);
 
@@ -126,7 +130,8 @@ public class CameraInfoTest {
 				.thenReturn(facing)
 				.thenReturn(map)
 				.thenReturn(null)          // null sensor orientation
-				.thenReturn(MAX_DIGITAL_ZOOM);
+				.thenReturn(MAX_DIGITAL_ZOOM)
+				.thenReturn(true);         // flash available
 
 		when(map.getOutputSizes(ImageFormat.YUV_420_888)).thenReturn(outputSizes);
 
@@ -144,7 +149,25 @@ public class CameraInfoTest {
 				.thenReturn(CameraCharacteristics.LENS_FACING_BACK)
 				.thenReturn(null)          // no map
 				.thenReturn(90)
-				.thenReturn(maxDigitalZoom);
+				.thenReturn(maxDigitalZoom)
+				.thenReturn(false);        // no flash
+
+		return chars;
+	}
+
+	/**
+	 * Variant whose fifth {@code get()} returns {@code flashAvailable}.
+	 */
+	@SuppressWarnings("unchecked")
+	private CameraCharacteristics mockCharacteristicsWithFlash(Boolean flashAvailable) {
+		CameraCharacteristics chars = mock(CameraCharacteristics.class);
+
+		when(chars.get(any()))
+				.thenReturn(CameraCharacteristics.LENS_FACING_BACK)
+				.thenReturn(null)          // no map
+				.thenReturn(90)
+				.thenReturn(MAX_DIGITAL_ZOOM)
+				.thenReturn(flashAvailable);
 
 		return chars;
 	}
@@ -309,6 +332,26 @@ public class CameraInfoTest {
 		assertEquals(1.0, d.get("max_zoom"));
 	}
 
+	// -- has_flash -------------------------------------------------------------
+
+	@Test
+	public void buildRawData_flashAvailable_hasFlashTrue() {
+		Dictionary d = new CameraInfo("0", mockCharacteristicsWithFlash(true)).buildRawData();
+		assertEquals(Boolean.TRUE, d.get("has_flash"));
+	}
+
+	@Test
+	public void buildRawData_flashUnavailable_hasFlashFalse() {
+		Dictionary d = new CameraInfo("1", mockCharacteristicsWithFlash(false)).buildRawData();
+		assertEquals(Boolean.FALSE, d.get("has_flash"));
+	}
+
+	@Test
+	public void buildRawData_nullFlashAvailable_hasFlashFalse() {
+		Dictionary d = new CameraInfo("0", mockCharacteristicsWithFlash(null)).buildRawData();
+		assertEquals(Boolean.FALSE, d.get("has_flash"));
+	}
+
 	// -- key completeness -------------------------------------------------
 
 	@Test
@@ -322,5 +365,6 @@ public class CameraInfoTest {
 		assertTrue(d.containsKey("sensor_orientation"));
 		assertTrue(d.containsKey("min_zoom"));
 		assertTrue(d.containsKey("max_zoom"));
+		assertTrue(d.containsKey("has_flash"));
 	}
 }

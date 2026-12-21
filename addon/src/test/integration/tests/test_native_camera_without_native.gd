@@ -56,6 +56,9 @@ class FakeSingleton:
 	func set_zoom(a_factor: float) -> void:
 		calls.append(["set_zoom", a_factor])
 
+	func set_flashlight(a_on: bool) -> void:
+		calls.append(["set_flashlight", a_on])
+
 
 var _node: NativeCamera
 var _fake: FakeSingleton
@@ -90,7 +93,8 @@ func test_methods_fail_safely_without_native_plugin() -> void:
 	_node.start(_node.create_feed_request())
 	_node.stop()
 	_node.set_zoom(2.0)
-	expect_error(NOT_INITIALIZED, 6)
+	_node.set_flashlight(true)
+	expect_error(NOT_INITIALIZED, 7)
 
 
 func test_application_resumed_retries_singleton_lookup() -> void:
@@ -192,6 +196,7 @@ func test_camera_info_reads_native_keys() -> void:
 		"sensor_orientation": 270,
 		"min_zoom": 0.5,
 		"max_zoom": 10.0,
+		"has_flash": true,
 	}
 	var __info: CameraInfo = CameraInfo.new(__data)
 	assert_eq(__info.get_camera_id(), "0")
@@ -199,6 +204,7 @@ func test_camera_info_reads_native_keys() -> void:
 	assert_eq(__info.get_sensor_orientation(), 270)
 	assert_eq(__info.get_min_zoom(), 0.5)
 	assert_eq(__info.get_max_zoom(), 10.0)
+	assert_true(__info.has_flash(), "has_flash must be read from the native data")
 	var __sizes: Array[FrameSize] = __info.get_output_sizes()
 	assert_eq(__sizes.size(), 2)
 	if __sizes.size() == 2:
@@ -213,6 +219,7 @@ func test_camera_info_defaults_for_missing_keys() -> void:
 	assert_eq(__info.get_sensor_orientation(), 0)
 	assert_eq(__info.get_min_zoom(), 1.0)
 	assert_eq(__info.get_max_zoom(), 1.0)
+	assert_false(__info.has_flash(), "has_flash must default to false")
 	assert_true(__info.get_output_sizes().is_empty(), "no output sizes expected")
 
 
@@ -260,6 +267,8 @@ func test_methods_forward_to_native_singleton() -> void:
 	_node.request_camera_permission()
 	_node.start(__request)
 	_node.set_zoom(2.5)
+	_node.set_flashlight(true)
+	_node.set_flashlight(false)
 	_node.stop()
 	assert_eq(
 		_fake.calls,
@@ -268,6 +277,8 @@ func test_methods_forward_to_native_singleton() -> void:
 			["request_camera_permission"],
 			["start", __request.get_raw_data()],
 			["set_zoom", 2.5],
+			["set_flashlight", true],
+			["set_flashlight", false],
 			["stop"],
 		]
 	)

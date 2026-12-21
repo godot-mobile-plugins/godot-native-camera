@@ -608,3 +608,51 @@ final class NativeCameraZoomTests: XCTestCase {
 		XCTAssertFalse(zoomChanged, "onZoomChanged must not be called without a running feed")
 	}
 }
+
+// MARK: - NativeCamera Flashlight Tests
+
+/// Tests for `setFlashlight(_:)` and `CameraInfo.hasFlash`.
+///
+/// Turning a torch on needs a running capture session on a device with a flash,
+/// which the Simulator can't provide; these tests cover the no-feed path and the model.
+final class NativeCameraFlashlightTests: XCTestCase {
+
+	func test_setFlashlight_withoutRunningFeed_reportsError() {
+		let camera = NativeCamera()
+		let errorReported = expectation(description: "onError called")
+		camera.onError = { message in
+			XCTAssertTrue(message.contains("not running"))
+			errorReported.fulfill()
+		}
+
+		camera.setFlashlight(true)
+
+		wait(for: [errorReported], timeout: 2.0)
+	}
+
+	func test_setFlashlightOff_withoutRunningFeed_reportsError() {
+		let camera = NativeCamera()
+		let errorReported = expectation(description: "onError called")
+		camera.onError = { _ in errorReported.fulfill() }
+
+		camera.setFlashlight(false)
+
+		wait(for: [errorReported], timeout: 2.0)
+	}
+
+	func test_cameraInfo_hasFlash_isStoredAtInit() throws {
+		let dev = AVCaptureDevice.default(for: .video)
+		try XCTSkipIf(dev == nil, "No camera available on this host")
+		let info = CameraInfo(id: "cam0", device: dev!, outputSizes: [], sensorOrientation: 90,
+				minZoom: 1.0, maxZoom: 1.0, hasFlash: true)
+		XCTAssertTrue(info.hasFlash)
+	}
+
+	func test_cameraInfo_convenienceInit_hasNoFlash() throws {
+		let dev = AVCaptureDevice.default(for: .video)
+		try XCTSkipIf(dev == nil, "No camera available on this host")
+		let info = CameraInfo(id: "cam0", device: dev!, outputSizes: [], sensorOrientation: 90,
+				minZoom: 1.0, maxZoom: 4.0)
+		XCTAssertFalse(info.hasFlash)
+	}
+}

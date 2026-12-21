@@ -25,6 +25,7 @@ void NativeCameraPlugin::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("start", "request"), &NativeCameraPlugin::start);
 	ClassDB::bind_method(D_METHOD("stop"), &NativeCameraPlugin::stop);
 	ClassDB::bind_method(D_METHOD("set_zoom", "factor"), &NativeCameraPlugin::set_zoom);
+	ClassDB::bind_method(D_METHOD("set_flashlight", "on"), &NativeCameraPlugin::set_flashlight);
 
 	ADD_SIGNAL(MethodInfo(CAMERA_PERMISSION_GRANTED_SIGNAL));
 	ADD_SIGNAL(MethodInfo(CAMERA_PERMISSION_DENIED_SIGNAL));
@@ -65,6 +66,10 @@ void NativeCameraPlugin::stop() {
 
 void NativeCameraPlugin::set_zoom(double factor) {
 	[swiftCamera setZoom:factor];
+}
+
+void NativeCameraPlugin::set_flashlight(bool on) {
+	[swiftCamera setFlashlight:on];
 }
 
 NativeCameraPlugin::NativeCameraPlugin() {

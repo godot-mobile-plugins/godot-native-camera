@@ -158,6 +158,12 @@ custom_minimum_size = Vector2(40, 0)
 layout_mode = 2
 text = "1.0x"
 
+[node name="FlashlightCB" type="CheckButton" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC" unique_id=1718293041]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Flashlight"
+
 [node name="AutoUprightCB" type="CheckButton" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC" unique_id=1102013437]
 unique_name_in_owner = true
 layout_mode = 2
@@ -242,6 +248,7 @@ metadata/_custom_type_script = "uid://x6uwstlo7n6d"
 [connection signal="value_changed" from="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC/RotationHBC/RotationHSlider" to="." method="_on_rotation_h_slider_value_changed"]
 [connection signal="value_changed" from="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC/FrameSkipHBC/SkipHSlider" to="." method="_on_skip_h_slider_value_changed"]
 [connection signal="value_changed" from="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC/ZoomHBC/ZoomHSlider" to="." method="_on_zoom_h_slider_value_changed"]
+[connection signal="toggled" from="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC/FlashlightCB" to="." method="_on_flashlight_cb_toggled"]
 [connection signal="pressed" from="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/CameraVBC/CameraButtonsHBC/StartButton" to="." method="_on_start_button_pressed"]
 [connection signal="pressed" from="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/CameraVBC/CameraButtonsHBC/StopButton" to="." method="_on_stop_button_pressed"]
 [connection signal="camera_permission_denied" from="NativeCamera" to="." method="_on_native_camera_camera_permission_denied"]

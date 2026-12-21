@@ -136,7 +136,19 @@ public class NativeCameraPlugin extends GodotPlugin {
 	 */
 	private volatile boolean zoomPending = false;
 
-	/** Builder of the repeating capture request; rebuilt with a new zoom by {@link #applyZoom}. */
+	/** Whether the active camera has a flash; read in {@link #openCamera}. */
+	private volatile boolean hasFlash = false;
+
+	/** Flashlight state most recently requested with {@link #set_flashlight}; reset by {@link #start}. */
+	private volatile boolean flashlightOn = false;
+
+	/** True when {@link #set_flashlight} was called and the new state hasn't been applied yet. */
+	private volatile boolean flashlightPending = false;
+
+	/**
+	 * Builder of the repeating capture request; updated by {@link #applyPendingZoom} and
+	 * {@link #applyPendingFlashlight}.
+	 */
 	private volatile CaptureRequest.Builder previewRequestBuilder;
 
 	private int frameCounter = 0;
@@ -246,6 +258,8 @@ public class NativeCameraPlugin extends GodotPlugin {
 		autoUpright = feedRequest.isAutoUpright();
 		requestedZoom = ZoomRange.DEFAULT_ZOOM;
 		zoomPending = false;
+		flashlightOn = false;
+		flashlightPending = false;
 		openCamera(feedRequest);
 	}
 
@@ -254,6 +268,29 @@ public class NativeCameraPlugin extends GodotPlugin {
 	 * zoom range, and the applied value is emitted with the {@code zoom_changed} signal.
 	 * If the capture session is still being configured, the zoom is applied once it is ready.
 	 */
+	/**
+	 * Turns the flashlight (torch) of the running camera feed on or off. Turning it on is refused
+	 * for cameras without a flash. If the capture session is still being configured, the state is
+	 * applied once it is ready.
+	 */
+	@UsedByGodot
+	public void set_flashlight(boolean on) {
+		Handler handler = bgHandler;
+		if (!running || handler == null) {
+			Log.e(LOG_TAG, "set_flashlight(): Camera feed is not running");
+			return;
+		}
+
+		if (on && !hasFlash) {
+			Log.e(LOG_TAG, "set_flashlight(): The active camera has no flash");
+			return;
+		}
+
+		flashlightOn = on;
+		flashlightPending = true;
+		handler.post(this::applyPendingFlashlight);
+	}
+
 	@UsedByGodot
 	public void set_zoom(float factor) {
 		Handler handler = bgHandler;
@@ -271,6 +308,7 @@ public class NativeCameraPlugin extends GodotPlugin {
 	public void stop() {
 		running = false; // Immediate stop flag
 		zoomPending = false;
+		flashlightPending = false;
 		previewRequestBuilder = null;
 		if (session != null) {
 			session.close();
@@ -324,6 +362,9 @@ public class NativeCameraPlugin extends GodotPlugin {
 
 			zoomRange = ZoomRange.fromCharacteristics(characteristics, Build.VERSION.SDK_INT);
 			activeArraySize = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+
+			Boolean flashAvailable = characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+			hasFlash = Boolean.TRUE.equals(flashAvailable);
 
 			Log.d(LOG_TAG, String.format(
 					"openCamera(): sensorOrientation=%d, isFrontFacing=%b, autoUpright=%b, zoom=%.2f-%.2f",
@@ -471,8 +512,9 @@ public class NativeCameraPlugin extends GodotPlugin {
 						previewRequestBuilder = req;
 						session.setRepeatingRequest(req.build(), null, bgHandler);
 
-						// Apply a zoom requested while the session was being configured
+						// Apply a zoom or flashlight state requested while the session was configured
 						applyPendingZoom();
+						applyPendingFlashlight();
 					} catch (CameraAccessException e) {
 						e.printStackTrace();
 					}
@@ -522,6 +564,34 @@ public class NativeCameraPlugin extends GodotPlugin {
 		}
 
 		emitZoomChanged(appliedZoom);
+	}
+
+	/**
+	 * Applies the most recently requested flashlight state to the repeating capture request.
+	 * Runs on the camera background thread. Does nothing until the capture session is configured;
+	 * {@code onConfigured} calls it again then.
+	 */
+	private void applyPendingFlashlight() {
+		CaptureRequest.Builder builder = previewRequestBuilder;
+		CameraCaptureSession activeSession = session;
+		if (!running || !flashlightPending || builder == null || activeSession == null) {
+			return;
+		}
+
+		// Clear the flag before reading the state, so that a set_flashlight() call made while this
+		// runs posts another update instead of being lost
+		flashlightPending = false;
+		boolean on = flashlightOn;
+
+		builder.set(CaptureRequest.FLASH_MODE,
+				on ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
+
+		try {
+			activeSession.setRepeatingRequest(builder.build(), null, bgHandler);
+			Log.d(LOG_TAG, "applyPendingFlashlight(): Flashlight " + (on ? "on" : "off"));
+		} catch (CameraAccessException | IllegalStateException e) {
+			Log.e(LOG_TAG, "applyPendingFlashlight(): Failed to set the flashlight", e);
+		}
 	}
 
 	void emitZoomChanged(float factor) {

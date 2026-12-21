@@ -81,7 +81,8 @@ import UIKit
 			return CameraInfo(id: device.uniqueID, device: device, outputSizes: sizes,
 					sensorOrientation: so,
 					minZoom: Double(device.minAvailableVideoZoomFactor),
-					maxZoom: Double(device.maxAvailableVideoZoomFactor))
+					maxZoom: Double(device.maxAvailableVideoZoomFactor),
+					hasFlash: device.hasTorch)
 		}
 	}
 
@@ -128,6 +129,11 @@ import UIKit
 		// before we reconfigure, AND so variable writes are on the same
 		// queue that captureOutput reads them from — no data race.
 		sessionQueue.async {
+			// Turn off a torch left on by the previous feed
+			if let previousDevice = self.captureDevice {
+				_ = NativeCamera.applyTorch(false, to: previousDevice)
+			}
+
 			self.captureSession?.stopRunning()
 			self.captureSession = nil
 			self.videoOutput = nil
@@ -174,6 +180,9 @@ import UIKit
 
 	@objc public func stop() {
 		sessionQueue.async {
+			if let device = self.captureDevice {
+				_ = NativeCamera.applyTorch(false, to: device)
+			}
 			self.captureSession?.stopRunning()
 			self.captureSession = nil
 			self.videoOutput = nil
@@ -220,6 +229,56 @@ import UIKit
 				self.onZoomChanged?(applied)
 			}
 		}
+	}
+
+	/// Turns the flashlight (torch) of the running feed on or off. Turning it on is refused, with
+	/// `onError`, when the camera has no torch.
+	///
+	/// Runs on `sessionQueue`, after any pending `start(request:)`.
+	@objc public func setFlashlight(_ on: Bool) {
+		sessionQueue.async {
+			guard let device = self.captureDevice else {
+				self.reportError("set_flashlight(): Camera feed is not running")
+				return
+			}
+
+			if on && !NativeCamera.supportsTorch(device) {
+				self.reportError("set_flashlight(): The active camera has no flash")
+				return
+			}
+
+			if !NativeCamera.applyTorch(on, to: device) {
+				self.reportError("set_flashlight(): Failed to lock the camera for configuration")
+			}
+		}
+	}
+
+	private func reportError(_ message: String) {
+		DispatchQueue.main.async {
+			self.onError?(message)
+		}
+	}
+
+	/// Whether `device` has a torch that supports `.on`.
+	internal static func supportsTorch(_ device: AVCaptureDevice) -> Bool {
+		return device.hasTorch && device.isTorchModeSupported(.on)
+	}
+
+	/// Sets the torch of `device` on or off. Turning it off on a device without a torch does nothing.
+	///
+	/// - Returns: `false` if the device couldn't be locked for configuration.
+	internal static func applyTorch(_ on: Bool, to device: AVCaptureDevice) -> Bool {
+		guard supportsTorch(device) else { return !on }
+		let mode: AVCaptureDevice.TorchMode = on ? .on : .off
+		if device.torchMode == mode { return true }
+		do {
+			try device.lockForConfiguration()
+		} catch {
+			return false
+		}
+		device.torchMode = mode
+		device.unlockForConfiguration()
+		return true
 	}
 
 	/// Clamps `factor` to the zoom range of `device` and applies it.

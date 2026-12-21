@@ -198,6 +198,19 @@ func _on_zoom_changed(factor: float):
 
 Each feed starts at a zoom factor of `1.0`. Calling `set_zoom()` when no feed is running logs an error and has no effect.
 
+### Example with flashlight
+
+Check `CameraInfo.has_flash()` before turning the flashlight on; front cameras usually have no flash:
+
+```gdscript
+func start_with_flashlight(info: CameraInfo):
+	camera.start(camera.create_feed_request().set_camera_id(info.get_camera_id()))
+	if info.has_flash():
+		camera.set_flashlight(true)
+```
+
+Each feed starts with the flashlight off, and stopping the feed turns it off. Calling `set_flashlight()` when no feed is running, or turning it on for a camera without a flash, logs an error and has no effect.
+
 <a name="signals"></a>
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-native-camera/main/addon/src/main/icon.png" width="20"> Signals
@@ -252,6 +265,10 @@ Register listeners on the `NativeCamera` node:
 
   * Sets the zoom factor of the running camera feed. The factor is clamped to the camera's `get_min_zoom()`–`get_max_zoom()` range, and the applied factor is reported with the `zoom_changed` signal. Each feed starts at `1.0`.
 
+* `set_flashlight(on: bool)`
+
+  * Turns the flashlight (torch) of the running camera feed on or off. Requires a camera with a flash (`CameraInfo.has_flash()`). Each feed starts with the flashlight off.
+
 <a name="classes"></a>
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-native-camera/main/addon/src/main/icon.png" width="20"> Classes
@@ -273,6 +290,8 @@ Encapsulates camera metadata provided by the mobile OS.
   * Returns the smallest zoom factor the camera supports. This is `1.0` on most cameras, and can be lower (for example `0.5`) on Android devices whose camera has an ultra-wide lens. Defaults to `1.0` when the value is unavailable.
 * `get_max_zoom() -> float`
   * Returns the largest zoom factor the camera supports. Defaults to `1.0` (no zoom) when the value is unavailable.
+* `has_flash() -> bool`
+  * Returns whether the camera has a flash that can be used as a flashlight. Defaults to `false` when the value is unavailable.
 
 ### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-native-camera/main/addon/src/main/icon.png" width="16"> FeedRequest
 
@@ -361,6 +380,10 @@ Front cameras use addition rather than subtraction because their sensor image is
 
 On Android 11 (API 30) and later, the zoom range comes from `CONTROL_ZOOM_RATIO_RANGE` and zoom is applied with `CONTROL_ZOOM_RATIO`. On older versions, the range is `1.0` to `SCALER_AVAILABLE_MAX_DIGITAL_ZOOM`, and zoom is applied by cropping the center of the sensor with `SCALER_CROP_REGION`.
 
+**Flashlight on Android:**
+
+`has_flash()` comes from `FLASH_INFO_AVAILABLE`, and the flashlight is turned on by setting `FLASH_MODE` to `FLASH_MODE_TORCH` in the camera feed's capture request.
+
 **Troubleshooting:**
 
 * Logs (Linux/macOS): `adb logcat | grep godot`
@@ -394,6 +417,10 @@ Front and back cameras produce mirrored values in the landscape cases because th
 **Zoom on iOS:**
 
 The zoom range comes from the capture device's `minAvailableVideoZoomFactor` and `maxAvailableVideoZoomFactor`, and zoom is applied by setting `videoZoomFactor`.
+
+**Flashlight on iOS:**
+
+`has_flash()` comes from the capture device's `hasTorch`, and the flashlight is turned on by setting `torchMode` to `.on`.
 
 <br>
 

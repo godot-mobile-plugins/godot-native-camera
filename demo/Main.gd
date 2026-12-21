@@ -18,6 +18,7 @@ extends Node
 @onready var frame_skip_label: Label = %FrameSkipHBC/ValueLabel
 @onready var zoom_slider: HSlider = %ZoomHBC/ZoomHSlider
 @onready var zoom_label: Label = %ZoomHBC/ValueLabel
+@onready var flashlight_cb: CheckButton = %FlashlightCB
 @onready var request_permission_button := %PermissionButton as Button
 @onready var get_cameras_button := %GetButton as Button
 @onready var start_camera_button := %StartButton as Button
@@ -31,6 +32,7 @@ var _camera_texture: ImageTexture = null
 
 var _active_texture_rect: TextureRect
 var _is_feed_running: bool = false
+var _selected_camera_has_flash: bool = false
 
 
 func _ready() -> void:
@@ -58,13 +60,14 @@ func _on_get_button_pressed() -> void:
 		_cameras[__camera_info.get_camera_id()] = __camera_info
 		_print_to_screen(
 			(
-				"Camera %s: front-facing?=%s, sensorOrientation=%d, zoom=%.1fx-%.1fx"
+				"Camera %s: front-facing?=%s, sensorOrientation=%d, zoom=%.1fx-%.1fx, flash?=%s"
 				% [
 					__camera_info.get_camera_id(),
 					str(__camera_info.is_front_facing()),
 					__camera_info.get_sensor_orientation(),
 					__camera_info.get_min_zoom(),
-					__camera_info.get_max_zoom()
+					__camera_info.get_max_zoom(),
+					str(__camera_info.has_flash())
 				]
 			)
 		)
@@ -95,6 +98,8 @@ func _update_selected_camera_info(camera_id: String) -> void:
 		zoom_slider.min_value = __selected_camera.get_min_zoom()
 		zoom_slider.max_value = __selected_camera.get_max_zoom()
 		_reset_zoom_slider()
+		_selected_camera_has_flash = __selected_camera.has_flash()
+		_update_flashlight_button()
 	else:
 		_print_to_screen("Camera %d not found" % camera_id, true)
 
@@ -110,6 +115,18 @@ func _on_skip_h_slider_value_changed(value: float) -> void:
 func _on_zoom_h_slider_value_changed(value: float) -> void:
 	if _is_feed_running:
 		camera_node.set_zoom(value)
+
+
+func _on_flashlight_cb_toggled(toggled_on: bool) -> void:
+	if _is_feed_running:
+		camera_node.set_flashlight(toggled_on)
+		_print_to_screen("Flashlight %s" % ("on" if toggled_on else "off"))
+
+
+func _update_flashlight_button() -> void:
+	# Each feed starts with the flashlight off
+	flashlight_cb.set_pressed_no_signal(false)
+	flashlight_cb.disabled = not (_is_feed_running and _selected_camera_has_flash)
 
 
 func _reset_zoom_slider() -> void:
@@ -136,6 +153,7 @@ func _on_start_button_pressed() -> void:
 	_is_feed_running = true
 	_reset_zoom_slider()
 	zoom_slider.editable = true
+	_update_flashlight_button()
 	_print_to_screen(
 		(
 			"Camera started [id: %s, rot: %.1f, gray?:%s]"
@@ -148,6 +166,7 @@ func _on_stop_button_pressed() -> void:
 	camera_node.stop()
 	_is_feed_running = false
 	zoom_slider.editable = false
+	_update_flashlight_button()
 	# Clear the texture visually so we know it stopped
 	camera_texture_rect.texture = null
 	_camera_texture = null
