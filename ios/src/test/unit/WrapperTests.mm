@@ -377,13 +377,42 @@ static CameraInfo *make_camera_info_without_device(
 	XCTAssertEqual(dict_get_int(first, String("height")), 240);
 }
 
-- (void)test_buildRawData_exactlyFourKeys {
+// MARK: zoom range
+
+- (void)test_buildRawData_zoomRange_isPreservedAsFloats {
+	AVCaptureDevice *dev = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
+	if (!dev) {
+		XCTSkip(@"No camera available on this host");
+	}
+	CameraInfo *info = [[CameraInfo alloc] initWithId:@"id"
+											   device:dev
+										  outputSizes:@[]
+									sensorOrientation:90
+											  minZoom:0.5
+											  maxZoom:10.0];
+	Dictionary d = [[CameraInfoWrapper alloc] initWithCameraInfo:info].buildRawData;
+	XCTAssertEqualWithAccuracy(dict_get_double(d, String("min_zoom"), -1.0), 0.5, 0.0001);
+	XCTAssertEqualWithAccuracy(dict_get_double(d, String("max_zoom"), -1.0), 10.0, 0.0001);
+}
+
+- (void)test_buildRawData_zoomRange_defaultsToNoZoom {
 	AVCaptureDevice *dev = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
 	if (!dev) {
 		XCTSkip(@"No camera available on this host");
 	}
 	CameraInfo *info = [[CameraInfo alloc] initWithId:@"id" device:dev outputSizes:@[] sensorOrientation:90];
-	XCTAssertEqual([[CameraInfoWrapper alloc] initWithCameraInfo:info].buildRawData.size(), 4);
+	Dictionary d = [[CameraInfoWrapper alloc] initWithCameraInfo:info].buildRawData;
+	XCTAssertEqualWithAccuracy(dict_get_double(d, String("min_zoom"), -1.0), 1.0, 0.0001);
+	XCTAssertEqualWithAccuracy(dict_get_double(d, String("max_zoom"), -1.0), 1.0, 0.0001);
+}
+
+- (void)test_buildRawData_exactlySixKeys {
+	AVCaptureDevice *dev = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
+	if (!dev) {
+		XCTSkip(@"No camera available on this host");
+	}
+	CameraInfo *info = [[CameraInfo alloc] initWithId:@"id" device:dev outputSizes:@[] sensorOrientation:90];
+	XCTAssertEqual([[CameraInfoWrapper alloc] initWithCameraInfo:info].buildRawData.size(), 6);
 }
 
 @end

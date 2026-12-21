@@ -8,6 +8,7 @@ import android.util.Size;
 
 import android.graphics.ImageFormat;
 import android.hardware.camera2.CameraCharacteristics;
+import android.os.Build;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +24,8 @@ public class CameraInfo {
 	private static final String DATA_IS_FRONT_FACING_PROPERTY = "is_front_facing";
 	private static final String DATA_OUTPUT_SIZES_PROPERTY = "output_sizes";
 	private static final String DATA_SENSOR_ORIENTATION_PROPERTY = "sensor_orientation";
+	private static final String DATA_MIN_ZOOM_PROPERTY = "min_zoom";
+	private static final String DATA_MAX_ZOOM_PROPERTY = "max_zoom";
 
 	private String cameraId;
 	private CameraCharacteristics characteristics;
@@ -63,6 +66,11 @@ public class CameraInfo {
 		// unavailable (e.g. on emulators or in unit tests).
 		Integer sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION);
 		dict.put(DATA_SENSOR_ORIENTATION_PROPERTY, sensorOrientation != null ? sensorOrientation : 0);
+
+		// Zoom factors are sent as doubles, which Godot receives as floats.
+		ZoomRange zoomRange = ZoomRange.fromCharacteristics(characteristics, Build.VERSION.SDK_INT);
+		dict.put(DATA_MIN_ZOOM_PROPERTY, (double) zoomRange.getMinZoom());
+		dict.put(DATA_MAX_ZOOM_PROPERTY, (double) zoomRange.getMaxZoom());
 
 		return dict;
 	}

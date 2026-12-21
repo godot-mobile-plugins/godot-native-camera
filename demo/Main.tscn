@@ -136,6 +136,28 @@ custom_minimum_size = Vector2(20, 0)
 layout_mode = 2
 text = "40"
 
+[node name="ZoomHBC" type="HBoxContainer" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC" unique_id=1873205516]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC/ZoomHBC" unique_id=402917783]
+layout_mode = 2
+text = "Zoom:"
+
+[node name="ZoomHSlider" type="HSlider" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC/ZoomHBC" unique_id=1530842291]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 1.0
+step = 0.1
+value = 1.0
+editable = false
+
+[node name="ValueLabel" type="Label" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC/ZoomHBC" unique_id=905531774]
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+text = "1.0x"
+
 [node name="AutoUprightCB" type="CheckButton" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC" unique_id=1102013437]
 unique_name_in_owner = true
 layout_mode = 2
@@ -219,8 +241,10 @@ metadata/_custom_type_script = "uid://x6uwstlo7n6d"
 [connection signal="item_selected" from="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC/CamerasOB" to="." method="_on_cameras_ob_item_selected"]
 [connection signal="value_changed" from="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC/RotationHBC/RotationHSlider" to="." method="_on_rotation_h_slider_value_changed"]
 [connection signal="value_changed" from="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC/FrameSkipHBC/SkipHSlider" to="." method="_on_skip_h_slider_value_changed"]
+[connection signal="value_changed" from="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/ButtonsVBC/ZoomHBC/ZoomHSlider" to="." method="_on_zoom_h_slider_value_changed"]
 [connection signal="pressed" from="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/CameraVBC/CameraButtonsHBC/StartButton" to="." method="_on_start_button_pressed"]
 [connection signal="pressed" from="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/CameraVBC/CameraButtonsHBC/StopButton" to="." method="_on_stop_button_pressed"]
 [connection signal="camera_permission_denied" from="NativeCamera" to="." method="_on_native_camera_camera_permission_denied"]
 [connection signal="camera_permission_granted" from="NativeCamera" to="." method="_on_native_camera_camera_permission_granted"]
 [connection signal="frame_available" from="NativeCamera" to="." method="_on_native_camera_frame_available"]
+[connection signal="zoom_changed" from="NativeCamera" to="." method="_on_native_camera_zoom_changed"]

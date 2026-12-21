@@ -12,6 +12,8 @@ static String const kCameraIdProperty = "camera_id";
 static String const kIsFrontFacingProperty = "is_front_facing";
 static String const kOutputSizesProperty = "output_sizes";
 static String const kSensorOrientationProperty = "sensor_orientation";
+static String const kMinZoomProperty = "min_zoom";
+static String const kMaxZoomProperty = "max_zoom";
 
 - (instancetype)initWithCameraInfo:(CameraInfo *)cameraInfo {
 	self = [super init];
@@ -43,6 +45,9 @@ static String const kSensorOrientationProperty = "sensor_orientation";
 	// natural (portrait) orientation.  On iPhone this is always 90°; on some iPad
 	// models it may be 0°.  Mirrors the Android Camera2 SENSOR_ORIENTATION field.
 	dict[kSensorOrientationProperty] = (int)self.cameraInfo.sensorOrientation;
+
+	dict[kMinZoomProperty] = (double)self.cameraInfo.minZoom;
+	dict[kMaxZoomProperty] = (double)self.cameraInfo.maxZoom;
 
 	return dict;
 }

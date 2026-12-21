@@ -9,6 +9,7 @@ class_name NativeCamera extends Node
 signal camera_permission_granted
 signal camera_permission_denied
 signal frame_available(a_info: FrameInfo)
+signal zoom_changed(a_factor: float)
 
 const PLUGIN_SINGLETON_NAME: String = "@pluginName@"
 
@@ -78,6 +79,7 @@ func _connect_signals() -> void:
 	_plugin_singleton.connect("camera_permission_granted", _on_camera_permission_granted)
 	_plugin_singleton.connect("camera_permission_denied", _on_camera_permission_denied)
 	_plugin_singleton.connect("frame_available", _on_frame_available)
+	_plugin_singleton.connect("zoom_changed", _on_zoom_changed)
 
 
 func has_camera_permission() -> bool:
@@ -143,6 +145,16 @@ func stop() -> void:
 		GmpLogger.log_error("%s plugin not initialized" % PLUGIN_SINGLETON_NAME)
 
 
+## Sets the zoom factor of the running camera feed. The factor is clamped to the camera's
+## [method CameraInfo.get_min_zoom] and [method CameraInfo.get_max_zoom], and the applied value
+## is reported by the [signal zoom_changed] signal. Each feed starts at a zoom factor of 1.0.
+func set_zoom(a_factor: float) -> void:
+	if _plugin_singleton:
+		_plugin_singleton.set_zoom(a_factor)
+	else:
+		GmpLogger.log_error("%s plugin not initialized" % PLUGIN_SINGLETON_NAME)
+
+
 func _on_camera_permission_granted() -> void:
 	camera_permission_granted.emit()
 
@@ -153,3 +165,7 @@ func _on_camera_permission_denied() -> void:
 
 func _on_frame_available(a_dict: Dictionary) -> void:
 	frame_available.emit(FrameInfo.new(a_dict))
+
+
+func _on_zoom_changed(a_factor: float) -> void:
+	zoom_changed.emit(a_factor)
