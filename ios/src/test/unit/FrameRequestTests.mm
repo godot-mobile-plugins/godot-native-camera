@@ -10,9 +10,9 @@
 
 #import <XCTest/XCTest.h>
 
+#include "core/string/ustring.h"
 #include "core/variant/dictionary.h"
 #include "core/variant/variant.h"
-#include "core/string/ustring.h"
 
 #import "frame_request.h"
 #import "native_camera_test_helpers.h"
@@ -23,15 +23,15 @@
 
 static Dictionary make_full_request_dict() {
 	Dictionary d;
-	d[String("camera_id")]     = String("test-camera-id-42");
-	d[String("width")]         = (int64_t)1280;
-	d[String("height")]        = (int64_t)720;
+	d[String("camera_id")] = String("test-camera-id-42");
+	d[String("width")] = (int64_t)1280;
+	d[String("height")] = (int64_t)720;
 	d[String("frames_to_skip")] = (int64_t)3;
-	d[String("rotation")]      = (int64_t)270;
-	d[String("is_grayscale")]  = true;
-	d[String("scale_width")]   = (int64_t)0;
-	d[String("scale_height")]  = (int64_t)0;
-	d[String("auto_upright")]  = false;
+	d[String("rotation")] = (int64_t)270;
+	d[String("is_grayscale")] = true;
+	d[String("scale_width")] = (int64_t)0;
+	d[String("scale_height")] = (int64_t)0;
+	d[String("auto_upright")] = false;
 	return d;
 }
 
@@ -48,13 +48,13 @@ static Dictionary make_partial_dict_camera_only() {
 static Dictionary make_mirror_dict(bool mirrorH, bool mirrorV) {
 	Dictionary d = make_full_request_dict();
 	d[String("mirror_horizontal")] = mirrorH;
-	d[String("mirror_vertical")]   = mirrorV;
+	d[String("mirror_vertical")] = mirrorV;
 	return d;
 }
 
 static Dictionary make_scaled_dict(int64_t sw, int64_t sh) {
 	Dictionary d = make_full_request_dict();
-	d[String("scale_width")]  = sw;
+	d[String("scale_width")] = sw;
 	d[String("scale_height")] = sh;
 	return d;
 }
@@ -169,10 +169,10 @@ static Dictionary make_front_camera_auto_upright_dict() {
 - (void)test_missingNumericKeys_fallBackToDefaults {
 	Dictionary d = make_partial_dict_camera_only();
 	FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
-	XCTAssertEqual(req.width,        640);
-	XCTAssertEqual(req.height,       480);
+	XCTAssertEqual(req.width, 640);
+	XCTAssertEqual(req.height, 480);
 	XCTAssertEqual(req.framesToSkip, 0);
-	XCTAssertEqual(req.rotation,     0);
+	XCTAssertEqual(req.rotation, 0);
 	XCTAssertFalse(req.isGrayscale);
 }
 
@@ -209,12 +209,11 @@ static Dictionary make_front_camera_auto_upright_dict() {
 }
 
 - (void)test_rotation_allCardinalAngles_arePreserved {
-	for (int angle : {0, 90, 180, 270}) {
+	for (int angle : { 0, 90, 180, 270 }) {
 		Dictionary d;
 		d[String("rotation")] = (int64_t)angle;
 		FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
-		XCTAssertEqual(req.rotation, angle,
-					   @"Rotation angle %d not preserved", angle);
+		XCTAssertEqual(req.rotation, angle, @"Rotation angle %d not preserved", angle);
 	}
 }
 
@@ -378,14 +377,14 @@ static Dictionary make_front_camera_auto_upright_dict() {
 - (void)test_scaleBoth_bothDimensionsPopulated {
 	Dictionary d = make_scaled_dict(640, 360);
 	FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
-	XCTAssertEqual(req.scaleWidth,  640);
+	XCTAssertEqual(req.scaleWidth, 640);
 	XCTAssertEqual(req.scaleHeight, 360);
 }
 
 - (void)test_scaleIdentity_dimensionsEqualCaptureSize {
 	Dictionary d = make_scaled_dict(1280, 720);
 	FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
-	XCTAssertEqual(req.scaleWidth,  1280);
+	XCTAssertEqual(req.scaleWidth, 1280);
 	XCTAssertEqual(req.scaleHeight, 720);
 }
 
@@ -394,7 +393,7 @@ static Dictionary make_front_camera_auto_upright_dict() {
 	d[String("scale_width")] = (int64_t)640;
 	// scale_height is 0 from fullDict
 	FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
-	XCTAssertEqual(req.scaleWidth,  640);
+	XCTAssertEqual(req.scaleWidth, 640);
 	XCTAssertEqual(req.scaleHeight, 0);
 }
 
@@ -403,7 +402,7 @@ static Dictionary make_front_camera_auto_upright_dict() {
 	d[String("scale_height")] = (int64_t)360;
 	// scale_width is 0 from fullDict
 	FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
-	XCTAssertEqual(req.scaleWidth,  0);
+	XCTAssertEqual(req.scaleWidth, 0);
 	XCTAssertEqual(req.scaleHeight, 360);
 }
 
@@ -466,7 +465,7 @@ static Dictionary make_front_camera_auto_upright_dict() {
 	Dictionary d = make_auto_upright_dict();
 	FrameRequest *req = [[FrameRequest alloc] initWithRawData:&d];
 	XCTAssertTrue(req.isAutoUpright);
-	XCTAssertTrue(req.isGrayscale);     // from fullDict
+	XCTAssertTrue(req.isGrayscale); // from fullDict
 	XCTAssertFalse(req.isMirrorHorizontal);
 	XCTAssertFalse(req.isMirrorVertical);
 }
