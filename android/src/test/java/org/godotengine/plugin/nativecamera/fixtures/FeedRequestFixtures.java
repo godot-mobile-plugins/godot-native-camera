@@ -24,7 +24,7 @@ public final class FeedRequestFixtures {
 		d.put("height", 720L);
 		d.put("frames_to_skip", 2L);
 		d.put("rotation", 90L);
-		d.put("is_grayscale", false);
+		d.put("output_format", 0L);
 		d.put("mirror_horizontal", false);
 		d.put("mirror_vertical", false);
 		d.put("scale_width", 0L);
@@ -71,10 +71,24 @@ public final class FeedRequestFixtures {
 		return d;
 	}
 
-	/** is_grayscale = true, everything else at full-dict values. */
+	/** output_format = GRAYSCALE, everything else at full-dict values. */
 	public static Dictionary grayscaleDict() {
 		Dictionary d = fullDict();
-		d.put("is_grayscale", true);
+		d.put("output_format", 1L);
+		return d;
+	}
+
+	/** output_format = YUV_RAW, everything else at full-dict values. */
+	public static Dictionary yuvRawDict() {
+		Dictionary d = fullDict();
+		d.put("output_format", 2L);
+		return d;
+	}
+
+	/** output_format with a value no format has, everything else at full-dict values. */
+	public static Dictionary unknownOutputFormatDict() {
+		Dictionary d = fullDict();
+		d.put("output_format", 99L);
 		return d;
 	}
 

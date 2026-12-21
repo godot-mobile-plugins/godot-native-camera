@@ -27,8 +27,8 @@ const PLUGIN_SINGLETON_NAME: String = "@pluginName@"
 ## Ignored when [member auto_upright] is enabled.
 @export var frame_rotation: int = FeedRequest.DEFAULT_ROTATION
 
-## Whether the emitted frames should be grayscale or colored.
-@export var is_grayscale: bool = false
+## Pixel format of the emitted frames: RGBA, grayscale (luma) or raw YUV (NV12).
+@export var output_format: FeedRequest.OutputFormat = FeedRequest.DEFAULT_OUTPUT_FORMAT
 
 ## Whether the emitted frames should be flipped horizontally (left-right mirror).
 @export var mirror_horizontal: bool = false
@@ -122,7 +122,7 @@ func create_feed_request() -> FeedRequest:
 		. set_height(frame_height)
 		. set_frames_to_skip(frames_to_skip)
 		. set_rotation(frame_rotation)
-		. set_grayscale(is_grayscale)
+		. set_output_format(output_format)
 		. set_mirror_horizontal(mirror_horizontal)
 		. set_mirror_vertical(mirror_vertical)
 		. set_scale_width(scale_width)

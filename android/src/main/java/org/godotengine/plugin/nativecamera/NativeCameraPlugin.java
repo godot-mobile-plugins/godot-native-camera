@@ -47,6 +47,7 @@ import org.godotengine.godot.plugin.UsedByGodot;
 import org.godotengine.plugin.nativecamera.model.CameraInfo;
 import org.godotengine.plugin.nativecamera.model.FeedRequest;
 import org.godotengine.plugin.nativecamera.model.FrameInfo;
+import org.godotengine.plugin.nativecamera.model.OutputFormat;
 import org.godotengine.plugin.nativecamera.model.ZoomRange;
 
 
@@ -91,7 +92,7 @@ public class NativeCameraPlugin extends GodotPlugin {
 	private byte[] frameBuffer;
 	private volatile int framesToSkipDivisor;
 	private volatile int rotation;
-	private volatile boolean isGrayscale;
+	private volatile OutputFormat outputFormat = OutputFormat.RGBA;
 	private volatile boolean mirrorHorizontal;
 	private volatile boolean mirrorVertical;
 	/** Target width for post-capture scaling; 0 means disabled. */
@@ -250,7 +251,7 @@ public class NativeCameraPlugin extends GodotPlugin {
 		FeedRequest feedRequest = new FeedRequest(requestDict);
 		framesToSkipDivisor = feedRequest.getFramesToSkip() + 1;
 		rotation = feedRequest.getRotation(); // degrees
-		isGrayscale = feedRequest.isGrayscale();
+		outputFormat = feedRequest.getOutputFormat();
 		mirrorHorizontal = feedRequest.isMirrorHorizontal();
 		mirrorVertical = feedRequest.isMirrorVertical();
 		scaleWidth = feedRequest.getScaleWidth();
@@ -433,18 +434,18 @@ public class NativeCameraPlugin extends GodotPlugin {
 		return uprightRotation;
 	}
 
-	void emitFrame(byte[] buffer, int width, int height, int rotation, boolean isGrayscale) {
+	void emitFrame(byte[] buffer, int width, int height, int rotation, OutputFormat format) {
 		Activity activity = getActivity();
 
 		Log.d(LOG_TAG, String.format(
-				"emitFrame(): Emitting frame buffer size: %d image size: %dx%d, rotation: %d, gray?: %b",
-				buffer.length, width, height, rotation, isGrayscale
+				"emitFrame(): Emitting frame buffer size: %d image size: %dx%d, rotation: %d, format: %s",
+				buffer.length, width, height, rotation, format
 		));
 
 		// Run on Android UI thread -> Godot main thread
 		activity.runOnUiThread(() -> {
 			emitSignal(FRAME_AVAILABLE_SIGNAL.getName(), new FrameInfo(buffer.clone(), width,
-					height, rotation, isGrayscale).buildRawData());
+					height, rotation, format).buildRawData());
 		});
 	}
 
@@ -625,75 +626,37 @@ public class NativeCameraPlugin extends GodotPlugin {
 
 			int width = image.getWidth();
 			int height = image.getHeight();
+			OutputFormat format = outputFormat;
+			Image.Plane[] planes = image.getPlanes();
 
-			// Calculate size RGBA8 = 4 bytes, Grayscale = 1 byte per pixel
-			int requiredSize = isGrayscale ? (width * height) : (width * height * 4);
+			// Full-resolution plane: RGBA converted from YUV, or the Y (luma) plane as is
+			int bytesPerPixel = (format == OutputFormat.RGBA) ? 4 : 1;
+			int requiredSize = width * height * bytesPerPixel;
 
 			if (frameBuffer == null || frameBuffer.length != requiredSize) {
 				frameBuffer = new byte[requiredSize];
 			}
 
-			Image.Plane yPlane = image.getPlanes()[0];
-			ByteBuffer yBuffer = yPlane.getBuffer();
-			int yRowStride = yPlane.getRowStride();
-			int yPixelStride = yPlane.getPixelStride(); // Usually 1
-
 			byte[] output = frameBuffer;
-			int offset = 0;
 
-			if (isGrayscale) {
-				if (yPixelStride == 1 && yRowStride == width) {
-					yBuffer.get(output, 0, width * height);
-				} else {
-					for (int y = 0; y < height; y++) {
-						int rowStart = y * yRowStride;
-						for (int x = 0; x < width; x++) {
-							output[offset++] = yBuffer.get(rowStart + x * yPixelStride);
-						}
-					}
-				}
+			if (format == OutputFormat.RGBA) {
+				convertYuvToRgba(planes, width, height, output);
 			} else {
-				// Color processing (YUV -> RGBA conversion)
-				Image.Plane uPlane = image.getPlanes()[1];
-				Image.Plane vPlane = image.getPlanes()[2];
+				copyLumaPlane(planes[0], width, height, output);
+			}
 
-				ByteBuffer uBuffer = uPlane.getBuffer();
-				ByteBuffer vBuffer = vPlane.getBuffer();
+			// Half-resolution plane of interleaved U and V bytes (NV12), for raw YUV frames
+			byte[] chroma = null;
+			int chromaWidth = OutputFormat.uvPlaneWidth(width);
+			int chromaHeight = OutputFormat.uvPlaneHeight(height);
 
-				int uRowStride = uPlane.getRowStride();
-				int vRowStride = vPlane.getRowStride();
-				int uPixelStride = uPlane.getPixelStride();
-				int vPixelStride = vPlane.getPixelStride();
-
-				for (int y = 0; y < height; y++) {
-					int yRowStart = y * yRowStride;
-					int uvRowStart = (y / 2) * uRowStride; // UV is subsampled vertically
-
-					for (int x = 0; x < width; x++) {
-						// Get Y
-						int yVal = yBuffer.get(yRowStart + x * yPixelStride) & 0xFF;
-
-						// Get U and V (Subsampled 2x2)
-						int uvCol = (x / 2) * uPixelStride;
-						int uVal = (uBuffer.get(uvRowStart + uvCol) & 0xFF) - 128;
-						int vVal = (vBuffer.get(uvRowStart + uvCol) & 0xFF) - 128;
-
-						// YUV to RGB Conversion
-						// R = Y + 1.402 * V
-						// G = Y - 0.34414 * U - 0.71414 * V
-						// B = Y + 1.772 * U
-
-						int r = (int) (yVal + 1.402f * vVal);
-						int g = (int) (yVal - 0.34414f * uVal - 0.71414f * vVal);
-						int b = (int) (yVal + 1.772f * uVal);
-
-						// Clamp and Write RGBA (4 bytes)
-						output[offset++] = (byte) (r < 0 ? 0 : (r > 255 ? 255 : r)); // R
-						output[offset++] = (byte) (g < 0 ? 0 : (g > 255 ? 255 : g)); // G
-						output[offset++] = (byte) (b < 0 ? 0 : (b > 255 ? 255 : b)); // B
-						output[offset++] = (byte) 255; // Alpha (Opaque)
-					}
-				}
+			if (format == OutputFormat.YUV_RAW) {
+				Image.Plane uPlane = planes[1];
+				Image.Plane vPlane = planes[2];
+				chroma = new byte[chromaWidth * chromaHeight * 2];
+				interleaveChroma(uPlane.getBuffer(), uPlane.getRowStride(), uPlane.getPixelStride(),
+						vPlane.getBuffer(), vPlane.getRowStride(), vPlane.getPixelStride(),
+						chromaWidth, chromaHeight, chroma);
 			}
 
 			// When auto_upright is enabled, derive the required rotation from the
@@ -701,41 +664,25 @@ public class NativeCameraPlugin extends GodotPlugin {
 			// using the fixed value set by the caller.
 			int effectiveRotation = autoUpright ? computeUprightRotation() : rotation;
 
-			if (effectiveRotation != 0) {
-				RotationResult result;
-				if (isGrayscale) {
-					result = rotateGray(output, width, height, effectiveRotation);
-				} else {
-					result = rotateRGBA(output, width, height, effectiveRotation);
-				}
+			// Rotation, mirroring and scaling are applied to each plane. Scaling is applied
+			// last so that scale_width and scale_height describe the final emitted dimensions.
+			boolean scale = scaleWidth > 0 && scaleHeight > 0;
+			RotationResult processed = processPlane(output, width, height, bytesPerPixel, effectiveRotation,
+					mirrorHorizontal, mirrorVertical, scale ? scaleWidth : 0, scale ? scaleHeight : 0);
+			output = processed.buffer;
+			width = processed.width;
+			height = processed.height;
 
-				output = result.buffer;
-				width = result.width;
-				height = result.height;
-			}
-
-			if (mirrorHorizontal || mirrorVertical) {
-				if (isGrayscale) {
-					output = mirrorGray(output, width, height, mirrorHorizontal, mirrorVertical);
-				} else {
-					output = mirrorRGBA(output, width, height, mirrorHorizontal, mirrorVertical);
-				}
-			}
-
-			// Scaling is applied last — after rotation and mirroring — so that
-			// scale_width and scale_height always describe the final emitted dimensions.
-			if (scaleWidth > 0 && scaleHeight > 0 && (scaleWidth != width || scaleHeight != height)) {
-				if (isGrayscale) {
-					output = scaleGray(output, width, height, scaleWidth, scaleHeight);
-				} else {
-					output = scaleRGBA(output, width, height, scaleWidth, scaleHeight);
-				}
-				width = scaleWidth;
-				height = scaleHeight;
+			if (chroma != null) {
+				RotationResult processedChroma = processPlane(chroma, chromaWidth, chromaHeight, 2,
+						effectiveRotation, mirrorHorizontal, mirrorVertical,
+						scale ? OutputFormat.uvPlaneWidth(scaleWidth) : 0,
+						scale ? OutputFormat.uvPlaneHeight(scaleHeight) : 0);
+				output = concat(output, processedChroma.buffer);
 			}
 
 			if (running) {
-				emitFrame(output, width, height, effectiveRotation, isGrayscale);
+				emitFrame(output, width, height, effectiveRotation, format);
 			}
 
 			image.close();
@@ -771,7 +718,106 @@ public class NativeCameraPlugin extends GodotPlugin {
 		// TODO: Plugin cleanup
 	}
 
-	private static class RotationResult {
+	/**
+	 * Converts the YUV_420_888 planes of a camera image to RGBA (4 bytes per pixel).
+	 */
+	private static void convertYuvToRgba(Image.Plane[] planes, int width, int height, byte[] output) {
+		Image.Plane yPlane = planes[0];
+		ByteBuffer yBuffer = yPlane.getBuffer();
+		int yRowStride = yPlane.getRowStride();
+		int yPixelStride = yPlane.getPixelStride(); // Usually 1
+		int offset = 0;
+
+		// Color processing (YUV -> RGBA conversion)
+		Image.Plane uPlane = planes[1];
+		Image.Plane vPlane = planes[2];
+
+		ByteBuffer uBuffer = uPlane.getBuffer();
+		ByteBuffer vBuffer = vPlane.getBuffer();
+
+		int uRowStride = uPlane.getRowStride();
+		int vRowStride = vPlane.getRowStride();
+		int uPixelStride = uPlane.getPixelStride();
+		int vPixelStride = vPlane.getPixelStride();
+
+		for (int y = 0; y < height; y++) {
+			int yRowStart = y * yRowStride;
+			int uvRowStart = (y / 2) * uRowStride; // UV is subsampled vertically
+
+			for (int x = 0; x < width; x++) {
+				// Get Y
+				int yVal = yBuffer.get(yRowStart + x * yPixelStride) & 0xFF;
+
+				// Get U and V (Subsampled 2x2)
+				int uvCol = (x / 2) * uPixelStride;
+				int uVal = (uBuffer.get(uvRowStart + uvCol) & 0xFF) - 128;
+				int vVal = (vBuffer.get(uvRowStart + uvCol) & 0xFF) - 128;
+
+				// YUV to RGB Conversion
+				// R = Y + 1.402 * V
+				// G = Y - 0.34414 * U - 0.71414 * V
+				// B = Y + 1.772 * U
+
+				int r = (int) (yVal + 1.402f * vVal);
+				int g = (int) (yVal - 0.34414f * uVal - 0.71414f * vVal);
+				int b = (int) (yVal + 1.772f * uVal);
+
+				// Clamp and Write RGBA (4 bytes)
+				output[offset++] = (byte) (r < 0 ? 0 : (r > 255 ? 255 : r)); // R
+				output[offset++] = (byte) (g < 0 ? 0 : (g > 255 ? 255 : g)); // G
+				output[offset++] = (byte) (b < 0 ? 0 : (b > 255 ? 255 : b)); // B
+				output[offset++] = (byte) 255; // Alpha (Opaque)
+			}
+		}
+	}
+
+	/**
+	 * Copies the Y (luma) plane of a camera image into {@code output}, one byte per pixel.
+	 */
+	private static void copyLumaPlane(Image.Plane yPlane, int width, int height, byte[] output) {
+		ByteBuffer yBuffer = yPlane.getBuffer();
+		int yRowStride = yPlane.getRowStride();
+		int yPixelStride = yPlane.getPixelStride(); // Usually 1
+
+		if (yPixelStride == 1 && yRowStride == width) {
+			yBuffer.get(output, 0, width * height);
+		} else {
+			int offset = 0;
+			for (int y = 0; y < height; y++) {
+				int rowStart = y * yRowStride;
+				for (int x = 0; x < width; x++) {
+					output[offset++] = yBuffer.get(rowStart + x * yPixelStride);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Writes the U and V planes of a camera image into {@code output} as interleaved U/V byte
+	 * pairs (the chroma plane of NV12), honoring each plane's row and pixel strides.
+	 */
+	static void interleaveChroma(ByteBuffer uBuffer, int uRowStride, int uPixelStride,
+			ByteBuffer vBuffer, int vRowStride, int vPixelStride,
+			int chromaWidth, int chromaHeight, byte[] output) {
+		int offset = 0;
+		for (int row = 0; row < chromaHeight; row++) {
+			int uRowStart = row * uRowStride;
+			int vRowStart = row * vRowStride;
+			for (int col = 0; col < chromaWidth; col++) {
+				output[offset++] = uBuffer.get(uRowStart + col * uPixelStride);
+				output[offset++] = vBuffer.get(vRowStart + col * vPixelStride);
+			}
+		}
+	}
+
+	static byte[] concat(byte[] first, byte[] second) {
+		byte[] result = new byte[first.length + second.length];
+		System.arraycopy(first, 0, result, 0, first.length);
+		System.arraycopy(second, 0, result, first.length, second.length);
+		return result;
+	}
+
+	static class RotationResult {
 		byte[] buffer;
 		int width;
 		int height;
@@ -783,12 +829,36 @@ public class NativeCameraPlugin extends GodotPlugin {
 		}
 	}
 
-	private static RotationResult rotateRGBA(
-			byte[] src,
-			int width,
-			int height,
-			int rotation
-	) {
+	/**
+	 * Rotates, then mirrors, then scales one plane of {@code bytesPerPixel} bytes per pixel.
+	 * Scaling is skipped when {@code scaleWidth} or {@code scaleHeight} is 0, or when the plane
+	 * already has that size.
+	 */
+	static RotationResult processPlane(byte[] src, int width, int height, int bytesPerPixel, int rotation,
+			boolean mirrorHorizontal, boolean mirrorVertical, int scaleWidth, int scaleHeight) {
+		RotationResult result = rotatePlane(src, width, height, bytesPerPixel, rotation);
+		byte[] buffer = result.buffer;
+		int w = result.width;
+		int h = result.height;
+
+		if (mirrorHorizontal || mirrorVertical) {
+			buffer = mirrorPlane(buffer, w, h, bytesPerPixel, mirrorHorizontal, mirrorVertical);
+		}
+
+		if (scaleWidth > 0 && scaleHeight > 0 && (scaleWidth != w || scaleHeight != h)) {
+			buffer = scalePlane(buffer, w, h, scaleWidth, scaleHeight, bytesPerPixel);
+			w = scaleWidth;
+			h = scaleHeight;
+		}
+
+		return new RotationResult(buffer, w, h);
+	}
+
+	/**
+	 * Rotates a plane of {@code bytesPerPixel} bytes per pixel clockwise by 0, 90, 180 or 270
+	 * degrees. A rotation of 0 returns {@code src} itself.
+	 */
+	static RotationResult rotatePlane(byte[] src, int width, int height, int bytesPerPixel, int rotation) {
 		rotation = ((rotation % 360) + 360) % 360;
 
 		if (rotation == 0) {
@@ -798,12 +868,10 @@ public class NativeCameraPlugin extends GodotPlugin {
 		int newWidth = (rotation == 90 || rotation == 270) ? height : width;
 		int newHeight = (rotation == 90 || rotation == 270) ? width : height;
 
-		byte[] dst = new byte[src.length];
+		byte[] dst = new byte[width * height * bytesPerPixel];
 
 		for (int y = 0; y < height; y++) {
 			for (int x = 0; x < width; x++) {
-				int srcIndex = (y * width + x) * 4;
-
 				int dx = 0;
 				int dy = 0;
 
@@ -822,60 +890,8 @@ public class NativeCameraPlugin extends GodotPlugin {
 						break;
 				}
 
-				int dstIndex = (dy * newWidth + dx) * 4;
-
-				dst[dstIndex] = src[srcIndex];
-				dst[dstIndex + 1] = src[srcIndex + 1];
-				dst[dstIndex + 2] = src[srcIndex + 2];
-				dst[dstIndex + 3] = src[srcIndex + 3];
-			}
-		}
-
-		return new RotationResult(dst, newWidth, newHeight);
-	}
-
-	private static RotationResult rotateGray(
-			byte[] src,
-			int width,
-			int height,
-			int rotation
-	) {
-		rotation = ((rotation % 360) + 360) % 360;
-
-		if (rotation == 0) {
-			return new RotationResult(src, width, height);
-		}
-
-		int newWidth = (rotation == 90 || rotation == 270) ? height : width;
-		int newHeight = (rotation == 90 || rotation == 270) ? width : height;
-
-		byte[] dst = new byte[src.length];
-
-		for (int y = 0; y < height; y++) {
-			for (int x = 0; x < width; x++) {
-				int srcIndex = y * width + x;
-
-				int dx = 0;
-				int dy = 0;
-
-				switch (rotation) {
-					case 90:
-						dx = height - 1 - y;
-						dy = x;
-						break;
-					case 180:
-						dx = width - 1 - x;
-						dy = height - 1 - y;
-						break;
-					case 270:
-						dx = y;
-						dy = width - 1 - x;
-						break;
-				}
-
-				int dstIndex = dy * newWidth + dx;
-
-				dst[dstIndex] = src[srcIndex];
+				System.arraycopy(src, (y * width + x) * bytesPerPixel,
+						dst, (dy * newWidth + dx) * bytesPerPixel, bytesPerPixel);
 			}
 		}
 
@@ -883,42 +899,46 @@ public class NativeCameraPlugin extends GodotPlugin {
 	}
 
 	/**
-	 * Mirrors an RGBA (4 bytes/pixel) frame buffer horizontally, vertically, or both.
+	 * Mirrors a plane of {@code bytesPerPixel} bytes per pixel horizontally, vertically, or both.
 	 * Dimensions are unchanged; only pixel positions are swapped.
 	 */
-	private static byte[] mirrorRGBA(byte[] src, int width, int height,
-									boolean horizontal, boolean vertical) {
-		byte[] dst = new byte[src.length];
+	static byte[] mirrorPlane(byte[] src, int width, int height, int bytesPerPixel,
+			boolean horizontal, boolean vertical) {
+		byte[] dst = new byte[width * height * bytesPerPixel];
 		for (int y = 0; y < height; y++) {
 			int dy = vertical ? (height - 1 - y) : y;
 			for (int x = 0; x < width; x++) {
 				int dx = horizontal ? (width - 1 - x) : x;
-				int srcIdx = (y * width + x) * 4;
-				int dstIdx = (dy * width + dx) * 4;
-				dst[dstIdx] = src[srcIdx];
-				dst[dstIdx + 1] = src[srcIdx + 1];
-				dst[dstIdx + 2] = src[srcIdx + 2];
-				dst[dstIdx + 3] = src[srcIdx + 3];
+				System.arraycopy(src, (y * width + x) * bytesPerPixel,
+						dst, (dy * width + dx) * bytesPerPixel, bytesPerPixel);
 			}
 		}
 		return dst;
 	}
 
 	/**
-	 * Mirrors a grayscale (1 byte/pixel) frame buffer horizontally, vertically, or both.
-	 * Dimensions are unchanged; only pixel positions are swapped.
+	 * Scales a plane of {@code bytesPerPixel} bytes per pixel to {@code dstW × dstH} using
+	 * nearest-neighbour interpolation.
 	 */
-	private static byte[] mirrorGray(byte[] src, int width, int height,
-									boolean horizontal, boolean vertical) {
-		byte[] dst = new byte[src.length];
-		for (int y = 0; y < height; y++) {
-			int dy = vertical ? (height - 1 - y) : y;
-			for (int x = 0; x < width; x++) {
-				int dx = horizontal ? (width - 1 - x) : x;
-				dst[dy * width + dx] = src[y * width + x];
+	static byte[] scalePlane(byte[] src, int srcW, int srcH, int dstW, int dstH, int bytesPerPixel) {
+		byte[] dst = new byte[dstW * dstH * bytesPerPixel];
+		for (int dy = 0; dy < dstH; dy++) {
+			int sy = dy * srcH / dstH;
+			for (int dx = 0; dx < dstW; dx++) {
+				int sx = dx * srcW / dstW;
+				System.arraycopy(src, (sy * srcW + sx) * bytesPerPixel,
+						dst, (dy * dstW + dx) * bytesPerPixel, bytesPerPixel);
 			}
 		}
 		return dst;
+	}
+
+	private static RotationResult rotateRGBA(byte[] src, int width, int height, int rotation) {
+		return rotatePlane(src, width, height, 4, rotation);
+	}
+
+	private static RotationResult rotateGray(byte[] src, int width, int height, int rotation) {
+		return rotatePlane(src, width, height, 1, rotation);
 	}
 
 	/**
@@ -926,20 +946,7 @@ public class NativeCameraPlugin extends GodotPlugin {
 	 * nearest-neighbour interpolation. Applied after rotation and mirroring.
 	 */
 	static byte[] scaleRGBA(byte[] src, int srcW, int srcH, int dstW, int dstH) {
-		byte[] dst = new byte[dstW * dstH * 4];
-		for (int dy = 0; dy < dstH; dy++) {
-			int sy = dy * srcH / dstH;
-			for (int dx = 0; dx < dstW; dx++) {
-				int sx = dx * srcW / dstW;
-				int srcIdx = (sy * srcW + sx) * 4;
-				int dstIdx = (dy * dstW + dx) * 4;
-				dst[dstIdx] = src[srcIdx];
-				dst[dstIdx + 1] = src[srcIdx + 1];
-				dst[dstIdx + 2] = src[srcIdx + 2];
-				dst[dstIdx + 3] = src[srcIdx + 3];
-			}
-		}
-		return dst;
+		return scalePlane(src, srcW, srcH, dstW, dstH, 4);
 	}
 
 	/**
@@ -947,14 +954,6 @@ public class NativeCameraPlugin extends GodotPlugin {
 	 * nearest-neighbour interpolation. Applied after rotation and mirroring.
 	 */
 	static byte[] scaleGray(byte[] src, int srcW, int srcH, int dstW, int dstH) {
-		byte[] dst = new byte[dstW * dstH];
-		for (int dy = 0; dy < dstH; dy++) {
-			int sy = dy * srcH / dstH;
-			for (int dx = 0; dx < dstW; dx++) {
-				int sx = dx * srcW / dstW;
-				dst[dy * dstW + dx] = src[sy * srcW + sx];
-			}
-		}
-		return dst;
+		return scalePlane(src, srcW, srcH, dstW, dstH, 1);
 	}
 }

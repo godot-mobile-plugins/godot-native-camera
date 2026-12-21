@@ -13,6 +13,7 @@
 		078F64A12FAF0C8A005B6CE8 /* CameraInfoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 078F649F2FAF0C8A005B6CE8 /* CameraInfoTests.swift */; };
 		078F64A22FAF0C8A005B6CE8 /* NativeCameraAutoUprightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 078F64A02FAF0C8A005B6CE8 /* NativeCameraAutoUprightTests.swift */; };
 		07A6C6802F8F73FE00F484DA /* NativeCameraTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A6C67C2F8F73FE00F484DA /* NativeCameraTests.swift */; };
+		D17F0A032FB0000100A1B2C3 /* NativeCameraOutputFormatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D17F0A042FB0000100A1B2C3 /* NativeCameraOutputFormatTests.swift */; };
 		07A6C6812F8F73FE00F484DA /* TestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A6C6782F8F73FE00F484DA /* TestFixtures.swift */; };
 		07A6C6822F8F73FE00F484DA /* WrapperTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 07A6C67D2F8F73FE00F484DA /* WrapperTests.mm */; };
 		07A6C6832F8F73FE00F484DA /* FrameRequestTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 07A6C67A2F8F73FE00F484DA /* FrameRequestTests.mm */; };
@@ -26,6 +27,7 @@
 		07DF21782F3EE0E500E2725C /* camera_info_wrapper.mm in Sources */ = {isa = PBXBuildFile; fileRef = 07DF215D2F3EE0E500E2725C /* camera_info_wrapper.mm */; };
 		07DF21792F3EE0E500E2725C /* native_camera_plugin.mm in Sources */ = {isa = PBXBuildFile; fileRef = 07DF216B2F3EE0E500E2725C /* native_camera_plugin.mm */; };
 		07DF217A2F3EE0E500E2725C /* NativeCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07DF216F2F3EE0E500E2725C /* NativeCamera.swift */; };
+		D17F0A012FB0000100A1B2C3 /* NativeCamera+FrameProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = D17F0A022FB0000100A1B2C3 /* NativeCamera+FrameProcessing.swift */; };
 		07DF217B2F3EE0E500E2725C /* FrameSize.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07DF21662F3EE0E500E2725C /* FrameSize.swift */; };
 /* End PBXBuildFile section */
 
@@ -61,6 +63,7 @@
 		07A6C67A2F8F73FE00F484DA /* FrameRequestTests.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = FrameRequestTests.mm; sourceTree = "<group>"; };
 		07A6C67B2F8F73FE00F484DA /* native_camera_test_helpers.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = native_camera_test_helpers.h; sourceTree = "<group>"; };
 		07A6C67C2F8F73FE00F484DA /* NativeCameraTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeCameraTests.swift; sourceTree = "<group>"; };
+		D17F0A042FB0000100A1B2C3 /* NativeCameraOutputFormatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeCameraOutputFormatTests.swift; sourceTree = "<group>"; };
 		07A6C67D2F8F73FE00F484DA /* WrapperTests.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WrapperTests.mm; sourceTree = "<group>"; };
 		07DF215C2F3EE0E500E2725C /* camera_info_wrapper.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = camera_info_wrapper.h; sourceTree = "<group>"; };
 		07DF215D2F3EE0E500E2725C /* camera_info_wrapper.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = camera_info_wrapper.mm; sourceTree = "<group>"; };
@@ -81,6 +84,7 @@
 		07DF216D2F3EE0E500E2725C /* native_camera_plugin_bootstrap.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = native_camera_plugin_bootstrap.mm; sourceTree = "<group>"; };
 		07DF216E2F3EE0E500E2725C /* native_camera_plugin-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "native_camera_plugin-Bridging-Header.h"; sourceTree = "<group>"; };
 		07DF216F2F3EE0E500E2725C /* NativeCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeCamera.swift; sourceTree = "<group>"; };
+		D17F0A022FB0000100A1B2C3 /* NativeCamera+FrameProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeCamera+FrameProcessing.swift"; sourceTree = "<group>"; };
 		90CAAA9424E71FF10013969F /* libnative_camera_plugin.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libnative_camera_plugin.a; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -121,6 +125,7 @@
 				07A6C67A2F8F73FE00F484DA /* FrameRequestTests.mm */,
 				07A6C67B2F8F73FE00F484DA /* native_camera_test_helpers.h */,
 				07A6C67C2F8F73FE00F484DA /* NativeCameraTests.swift */,
+				D17F0A042FB0000100A1B2C3 /* NativeCameraOutputFormatTests.swift */,
 				07A6C67D2F8F73FE00F484DA /* WrapperTests.mm */,
 			);
 			path = unit;
@@ -165,6 +170,7 @@
 				07DF216D2F3EE0E500E2725C /* native_camera_plugin_bootstrap.mm */,
 				07DF216E2F3EE0E500E2725C /* native_camera_plugin-Bridging-Header.h */,
 				07DF216F2F3EE0E500E2725C /* NativeCamera.swift */,
+				D17F0A022FB0000100A1B2C3 /* NativeCamera+FrameProcessing.swift */,
 			);
 			path = main;
 			sourceTree = "<group>";
@@ -300,6 +306,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				07A6C6802F8F73FE00F484DA /* NativeCameraTests.swift in Sources */,
+				D17F0A032FB0000100A1B2C3 /* NativeCameraOutputFormatTests.swift in Sources */,
 				078F64A12FAF0C8A005B6CE8 /* CameraInfoTests.swift in Sources */,
 				078F64A22FAF0C8A005B6CE8 /* NativeCameraAutoUprightTests.swift in Sources */,
 				07A6C6812F8F73FE00F484DA /* TestFixtures.swift in Sources */,
@@ -322,6 +329,7 @@
 				07DF21782F3EE0E500E2725C /* camera_info_wrapper.mm in Sources */,
 				07DF21792F3EE0E500E2725C /* native_camera_plugin.mm in Sources */,
 				07DF217A2F3EE0E500E2725C /* NativeCamera.swift in Sources */,
+				D17F0A012FB0000100A1B2C3 /* NativeCamera+FrameProcessing.swift in Sources */,
 				07DF217B2F3EE0E500E2725C /* FrameSize.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

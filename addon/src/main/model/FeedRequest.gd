@@ -4,12 +4,24 @@
 
 class_name FeedRequest extends RefCounted
 
+## Pixel format of the emitted frames. The values match the Android and iOS plugins.
+enum OutputFormat {
+	## 4 bytes per pixel: red, green, blue, alpha.
+	RGBA = 0,
+	## 1 byte per pixel: luma (the Y plane of the camera's YUV image).
+	GRAYSCALE = 1,
+	## YUV 4:2:0 in NV12 layout: the full-resolution Y plane, followed by a half-resolution plane
+	## of interleaved U and V bytes. No color conversion is done, so frames can be converted by a
+	## shader. See [method FrameInfo.get_y_plane] and [method FrameInfo.get_uv_plane].
+	YUV_RAW = 2,
+}
+
 const DATA_CAMERA_ID_PROPERTY := &"camera_id"
 const DATA_WIDTH_PROPERTY := &"width"
 const DATA_HEIGHT_PROPERTY := &"height"
 const DATA_FRAMES_TO_SKIP_PROPERTY := &"frames_to_skip"
 const DATA_ROTATION_PROPERTY := &"rotation"
-const DATA_IS_GRAYSCALE_PROPERTY := &"is_grayscale"
+const DATA_OUTPUT_FORMAT_PROPERTY := &"output_format"
 const DATA_MIRROR_HORIZONTAL_PROPERTY := &"mirror_horizontal"
 const DATA_MIRROR_VERTICAL_PROPERTY := &"mirror_vertical"
 const DATA_SCALE_WIDTH_PROPERTY := &"scale_width"
@@ -20,6 +32,7 @@ const DEFAULT_WIDTH: int = 1280
 const DEFAULT_HEIGHT: int = 720
 const DEFAULT_FRAMES_TO_SKIP: int = 40
 const DEFAULT_ROTATION: int = 90
+const DEFAULT_OUTPUT_FORMAT: OutputFormat = OutputFormat.RGBA
 ## A value of 0 disables post-capture scaling on that axis.
 ## Both scale_width and scale_height must be non-zero for scaling to take effect.
 const DEFAULT_SCALE_WIDTH: int = 0
@@ -34,7 +47,7 @@ const DEFAULT_DATA: Dictionary = {
 	DATA_HEIGHT_PROPERTY: DEFAULT_HEIGHT,
 	DATA_FRAMES_TO_SKIP_PROPERTY: DEFAULT_FRAMES_TO_SKIP,
 	DATA_ROTATION_PROPERTY: DEFAULT_ROTATION,
-	DATA_IS_GRAYSCALE_PROPERTY: false,
+	DATA_OUTPUT_FORMAT_PROPERTY: DEFAULT_OUTPUT_FORMAT,
 	DATA_MIRROR_HORIZONTAL_PROPERTY: false,
 	DATA_MIRROR_VERTICAL_PROPERTY: false,
 	DATA_SCALE_WIDTH_PROPERTY: DEFAULT_SCALE_WIDTH,
@@ -74,8 +87,9 @@ func set_rotation(a_value: int) -> FeedRequest:
 	return self
 
 
-func set_grayscale(a_value: bool) -> FeedRequest:
-	_data[DATA_IS_GRAYSCALE_PROPERTY] = a_value
+## Sets the pixel format of the emitted frames. Defaults to [constant OutputFormat.RGBA].
+func set_output_format(a_value: OutputFormat) -> FeedRequest:
+	_data[DATA_OUTPUT_FORMAT_PROPERTY] = a_value
 	return self
 
 

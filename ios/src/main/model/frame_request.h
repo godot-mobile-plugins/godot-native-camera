@@ -21,7 +21,11 @@
 
 - (NSInteger)rotation;
 
-- (BOOL)isGrayscale;
+/**
+ * Pixel format of the emitted frames: 0 = RGBA, 1 = grayscale, 2 = raw YUV (NV12).
+ * Returns 0 (RGBA) when the key is absent or the value is unknown.
+ */
+- (NSInteger)outputFormat;
 
 - (BOOL)isMirrorHorizontal;
 

@@ -30,14 +30,17 @@ static FrameSize *make_frame_size(int w, int h) {
 	return [[FrameSize alloc] initWithWidth:w height:h];
 }
 
-static FrameInfo *make_frame_info(int w, int h, int rotation, BOOL grayscale) {
-	int count = grayscale ? w * h : w * h * 4;
+static FrameInfo *make_frame_info(int w, int h, int rotation, OutputFormat format) {
+	int count = format == OutputFormatRgba ? w * h * 4 : w * h;
+	if (format == OutputFormatYuvRaw) {
+		count += ((w + 1) / 2) * ((h + 1) / 2) * 2;
+	}
 	NSMutableData *buf = [NSMutableData dataWithLength:count];
 	uint8_t *bytes = (uint8_t *)buf.mutableBytes;
 	for (int i = 0; i < count; ++i) {
 		bytes[i] = (uint8_t)(i % 256);
 	}
-	return [[FrameInfo alloc] initWithBuffer:buf width:w height:h rotation:rotation isGrayscale:grayscale];
+	return [[FrameInfo alloc] initWithBuffer:buf width:w height:h rotation:rotation outputFormat:format];
 }
 
 /// Build a minimal CameraInfo with one output size – does NOT need a real AVCaptureDevice
@@ -120,70 +123,78 @@ static CameraInfo *make_camera_info_without_device(
 // MARK: Key presence
 
 - (void)test_buildRawData_containsBufferKey {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, NO)];
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, OutputFormatRgba)];
 	XCTAssertDictHasKey([w buildRawData], String("buffer"));
 }
 
 - (void)test_buildRawData_containsWidthKey {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, NO)];
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, OutputFormatRgba)];
 	XCTAssertDictHasKey([w buildRawData], String("width"));
 }
 
 - (void)test_buildRawData_containsHeightKey {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, NO)];
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, OutputFormatRgba)];
 	XCTAssertDictHasKey([w buildRawData], String("height"));
 }
 
 - (void)test_buildRawData_containsRotationKey {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, NO)];
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, OutputFormatRgba)];
 	XCTAssertDictHasKey([w buildRawData], String("rotation"));
 }
 
-- (void)test_buildRawData_containsIsGrayscaleKey {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, NO)];
-	XCTAssertDictHasKey([w buildRawData], String("is_grayscale"));
+- (void)test_buildRawData_containsOutputFormatKey {
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, OutputFormatRgba)];
+	XCTAssertDictHasKey([w buildRawData], String("output_format"));
 }
 
 // MARK: Dimension values
 
 - (void)test_buildRawData_width_matchesFrameInfo {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(640, 480, 0, NO)];
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(640, 480, 0, OutputFormatRgba)];
 	XCTAssertEqual(dict_get_int([w buildRawData], String("width")), 640);
 }
 
 - (void)test_buildRawData_height_matchesFrameInfo {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(640, 480, 0, NO)];
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(640, 480, 0, OutputFormatRgba)];
 	XCTAssertEqual(dict_get_int([w buildRawData], String("height")), 480);
 }
 
 // MARK: Rotation
 
 - (void)test_buildRawData_rotation90_isPreserved {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 90, NO)];
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 90, OutputFormatRgba)];
 	XCTAssertEqual(dict_get_int([w buildRawData], String("rotation")), 90);
 }
 
 - (void)test_buildRawData_rotation270_isPreserved {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 270, NO)];
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 270, OutputFormatRgba)];
 	XCTAssertEqual(dict_get_int([w buildRawData], String("rotation")), 270);
 }
 
-// MARK: isGrayscale
+// MARK: outputFormat
 
-- (void)test_buildRawData_isGrayscaleFalse_isPreserved {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, NO)];
-	XCTAssertFalse(dict_get_bool([w buildRawData], String("is_grayscale")));
+- (void)test_buildRawData_outputFormatRgba_isPreserved {
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, OutputFormatRgba)];
+	XCTAssertEqual(dict_get_int([w buildRawData], String("output_format")), 0);
 }
 
-- (void)test_buildRawData_isGrayscaleTrue_isPreserved {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, YES)];
-	XCTAssertTrue(dict_get_bool([w buildRawData], String("is_grayscale")));
+- (void)test_buildRawData_outputFormatGrayscale_isPreserved {
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, OutputFormatGrayscale)];
+	XCTAssertEqual(dict_get_int([w buildRawData], String("output_format")), 1);
+}
+
+- (void)test_buildRawData_outputFormatYuvRaw_isPreserved {
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, OutputFormatYuvRaw)];
+	Dictionary d = [w buildRawData];
+	XCTAssertEqual(dict_get_int(d, String("output_format")), 2);
+	PackedByteArray buf = d[String("buffer")];
+	XCTAssertEqual(buf.size(), 4 * 4 * 3 / 2);
 }
 
 // MARK: Buffer contents
 
 - (void)test_buildRawData_buffer_isPackedByteArray {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, NO)];
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, OutputFormatRgba)];
 	Dictionary d = [w buildRawData];
 	Variant bufVariant = d[String("buffer")];
 	XCTAssertEqual(bufVariant.get_type(), Variant::PACKED_BYTE_ARRAY);
@@ -191,7 +202,7 @@ static CameraInfo *make_camera_info_without_device(
 
 - (void)test_buildRawData_rgbaBuffer_sizeMatchesWidthTimesHeightTimesFour {
 	int w = 8, h = 6;
-	FrameInfoWrapper *wrapper = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(w, h, 0, NO)];
+	FrameInfoWrapper *wrapper = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(w, h, 0, OutputFormatRgba)];
 	Dictionary d = [wrapper buildRawData];
 	PackedByteArray buf = d[String("buffer")];
 	XCTAssertEqual((int)buf.size(), w * h * 4);
@@ -199,7 +210,8 @@ static CameraInfo *make_camera_info_without_device(
 
 - (void)test_buildRawData_grayscaleBuffer_sizeMatchesWidthTimesHeight {
 	int w = 8, h = 6;
-	FrameInfoWrapper *wrapper = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(w, h, 0, YES)];
+	FrameInfoWrapper *wrapper =
+			[[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(w, h, 0, OutputFormatGrayscale)];
 	Dictionary d = [wrapper buildRawData];
 	PackedByteArray buf = d[String("buffer")];
 	XCTAssertEqual((int)buf.size(), w * h);
@@ -207,13 +219,13 @@ static CameraInfo *make_camera_info_without_device(
 
 - (void)test_buildRawData_buffer_firstByteMatchesSource {
 	// Source ramp: byte i = i%256. First byte = 0.
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, YES)];
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, OutputFormatGrayscale)];
 	PackedByteArray buf = [w buildRawData][String("buffer")];
 	XCTAssertEqual(buf[0], 0);
 }
 
 - (void)test_buildRawData_exactlyFiveKeys {
-	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, NO)];
+	FrameInfoWrapper *w = [[FrameInfoWrapper alloc] initWithFrameInfo:make_frame_info(4, 4, 0, OutputFormatRgba)];
 	XCTAssertEqual([w buildRawData].size(), 5);
 }
 

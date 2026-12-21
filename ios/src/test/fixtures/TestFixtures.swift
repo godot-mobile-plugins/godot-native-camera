@@ -31,22 +31,29 @@ enum FrameInfoFixture {
 		width: Int = 4,
 		height: Int = 4,
 		rotation: Int = 0,
-		isGrayscale: Bool = false
+		outputFormat: OutputFormat = .rgba
 	) -> FrameInfo {
-		let buffer = isGrayscale
-			? PixelBufferFixture.gray(width: width, height: height)
-			: PixelBufferFixture.rgba(width: width, height: height)
+		let buffer: Data
+		switch outputFormat {
+		case .rgba:
+			buffer = PixelBufferFixture.rgba(width: width, height: height)
+		case .grayscale:
+			buffer = PixelBufferFixture.gray(width: width, height: height)
+		case .yuvRaw:
+			buffer = PixelBufferFixture.gray(width: width, height: height)
+				+ Data(count: OutputFormat.uvPlaneWidth(width) * OutputFormat.uvPlaneHeight(height) * 2)
+		}
 		return FrameInfo(
 			buffer: buffer,
 			width: width,
 			height: height,
 			rotation: rotation,
-			isGrayscale: isGrayscale
+			outputFormat: outputFormat
 		)
 	}
 
 	static let standardRGBA = make(width: 640, height: 480)
-	static let standardGray = make(width: 640, height: 480, isGrayscale: true)
+	static let standardGray = make(width: 640, height: 480, outputFormat: .grayscale)
 	static let rotated90    = make(width: 640, height: 480, rotation: 90)
 	static let rotated270   = make(width: 640, height: 480, rotation: 270)
 }
@@ -164,7 +171,7 @@ enum FrameRequestFixture {
 	static let heightKey       = "height"
 	static let framesToSkipKey = "frames_to_skip"
 	static let rotationKey     = "rotation"
-	static let isGrayscaleKey  = "is_grayscale"
+	static let outputFormatKey = "output_format"
 	static let scaleWidthKey   = "scale_width"
 	static let scaleHeightKey  = "scale_height"
 	/// Key for the auto_upright flag (mirrors the ObjC `kAutoUprightProperty` constant).
@@ -180,7 +187,7 @@ enum FrameRequestFixture {
 		heightKey: 720,
 		framesToSkipKey: 2,
 		rotationKey: 90,
-		isGrayscaleKey: false,
+		outputFormatKey: 0,
 		scaleWidthKey: 0,
 		scaleHeightKey: 0,
 		autoUprightKey: false
@@ -198,7 +205,7 @@ enum FrameRequestFixture {
 		heightKey: 720,
 		framesToSkipKey: 0,
 		rotationKey: 0,
-		isGrayscaleKey: false,
+		outputFormatKey: 0,
 		scaleWidthKey: 640,
 		scaleHeightKey: 360
 	]
@@ -223,7 +230,7 @@ enum FrameRequestFixture {
 		heightKey: 720,
 		framesToSkipKey: 0,
 		rotationKey: 90,      // present but ignored when auto_upright = true
-		isGrayscaleKey: false,
+		outputFormatKey: 0,
 		scaleWidthKey: 0,
 		scaleHeightKey: 0,
 		autoUprightKey: true
@@ -236,7 +243,7 @@ enum FrameRequestFixture {
 		heightKey: 720,
 		framesToSkipKey: 0,
 		rotationKey: 90,      // present but ignored when auto_upright = true
-		isGrayscaleKey: false,
+		outputFormatKey: 0,
 		scaleWidthKey: 0,
 		scaleHeightKey: 0,
 		autoUprightKey: true
@@ -248,7 +255,7 @@ enum FrameRequestFixture {
 		static let height       = 480
 		static let framesToSkip = 0
 		static let rotation     = 0
-		static let isGrayscale  = false
+		static let outputFormat = 0
 		static let scaleWidth   = 0
 		static let scaleHeight  = 0
 		static let autoUpright  = false

@@ -51,35 +51,41 @@ final class FrameInfoTests: XCTestCase {
 
 	func test_init_storesAllProperties() {
 		let buffer   = Data([0x01, 0x02, 0x03, 0x04])
-		let info     = FrameInfo(buffer: buffer, width: 2, height: 2, rotation: 90, isGrayscale: true)
+		let info     = FrameInfo(buffer: buffer, width: 2, height: 2, rotation: 90, outputFormat: .grayscale)
 
 		XCTAssertEqual(info.buffer, buffer)
 		XCTAssertEqual(info.width, 2)
 		XCTAssertEqual(info.height, 2)
 		XCTAssertEqual(info.rotation, 90)
-		XCTAssertTrue(info.isGrayscale)
+		XCTAssertEqual(info.outputFormat, .grayscale)
 	}
 
-	func test_init_isGrayscaleFalse_byDefault() {
+	func test_init_outputFormatRgba_byDefault() {
 		let info = FrameInfoFixture.make()
-		XCTAssertFalse(info.isGrayscale)
+		XCTAssertEqual(info.outputFormat, .rgba)
 	}
 
 	func test_init_rgbaBuffer_hasFourBytesPerPixel() {
 		let w = 8, h = 6
-		let info = FrameInfoFixture.make(width: w, height: h, isGrayscale: false)
+		let info = FrameInfoFixture.make(width: w, height: h, outputFormat: .rgba)
 		XCTAssertEqual(info.buffer.count, w * h * 4)
 	}
 
 	func test_init_grayscaleBuffer_hasOneBytesPerPixel() {
 		let w = 8, h = 6
-		let info = FrameInfoFixture.make(width: w, height: h, isGrayscale: true)
+		let info = FrameInfoFixture.make(width: w, height: h, outputFormat: .grayscale)
 		XCTAssertEqual(info.buffer.count, w * h)
+	}
+
+	func test_init_yuvRawBuffer_hasNv12Size() {
+		let w = 8, h = 6
+		let info = FrameInfoFixture.make(width: w, height: h, outputFormat: .yuvRaw)
+		XCTAssertEqual(info.buffer.count, w * h * 3 / 2)
 	}
 
 	func test_buffer_isNotMutated_afterInit() {
 		var source = Data([10, 20, 30, 40])
-		let info   = FrameInfo(buffer: source, width: 2, height: 2, rotation: 0, isGrayscale: true)
+		let info   = FrameInfo(buffer: source, width: 2, height: 2, rotation: 0, outputFormat: .grayscale)
 		source[0]  = 99 // mutate original
 		XCTAssertEqual(info.buffer[0], 10, "FrameInfo should own its buffer copy")
 	}
@@ -94,7 +100,7 @@ final class FrameInfoTests: XCTestCase {
 
 // MARK: - NativeCamera Rotation Tests
 
-/// Tests NativeCamera.rotateData(_:w:h:degrees:gray:) in isolation.
+/// Tests NativeCamera.rotateData(_:w:h:degrees:bytesPerPixel:) in isolation.
 ///
 /// The method is `internal`, so it is accessible within the test module
 /// via `@testable import NativeCameraPlugin`.
@@ -105,43 +111,43 @@ final class NativeCameraRotationTests: XCTestCase {
 	// MARK: Identity
 
 	func test_rotate_zeroDegrees_returnsUnchangedData() {
-		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 0, gray: true)
+		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 0, bytesPerPixel: 1)
 		XCTAssertEqual(result.data, PixelBufferFixture.gray2x2)
 		XCTAssertEqual(result.w, 2)
 		XCTAssertEqual(result.h, 2)
 	}
 
 	func test_rotate_360Degrees_equalsIdentity() {
-		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 360, gray: true)
+		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 360, bytesPerPixel: 1)
 		XCTAssertEqual(result.data, PixelBufferFixture.gray2x2)
 	}
 
 	func test_rotate_negativeAngle_normalises_correctly() {
 		// -90° ≡ 270°
-		let result270 = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 270, gray: true)
-		let resultNeg = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: -90, gray: true)
+		let result270 = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 270, bytesPerPixel: 1)
+		let resultNeg = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: -90, bytesPerPixel: 1)
 		XCTAssertEqual(result270.data, resultNeg.data)
 	}
 
 	// MARK: Grayscale – 2×2
 
 	func test_rotate_gray_90CW_pixelOrder() {
-		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 90, gray: true)
+		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 90, bytesPerPixel: 1)
 		XCTAssertEqual([UInt8](result.data), [UInt8](PixelBufferFixture.gray2x2After90))
 	}
 
 	func test_rotate_gray_180_pixelOrder() {
-		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 180, gray: true)
+		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 180, bytesPerPixel: 1)
 		XCTAssertEqual([UInt8](result.data), [UInt8](PixelBufferFixture.gray2x2After180))
 	}
 
 	func test_rotate_gray_270CW_pixelOrder() {
-		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 270, gray: true)
+		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 270, bytesPerPixel: 1)
 		XCTAssertEqual([UInt8](result.data), [UInt8](PixelBufferFixture.gray2x2After270))
 	}
 
 	func test_rotate_gray_90_swapsDimensions() {
-		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 90, gray: true)
+		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 90, bytesPerPixel: 1)
 		XCTAssertEqual(result.w, 2)  // square stays square; test with non-square below
 		XCTAssertEqual(result.h, 2)
 	}
@@ -149,13 +155,13 @@ final class NativeCameraRotationTests: XCTestCase {
 	func test_rotate_gray_90_nonSquare_swapsDimensions() {
 		// 3×2 → 2×3 after 90°
 		let buf = PixelBufferFixture.gray(width: 3, height: 2)
-		let result = camera.rotateData(buf, w: 3, h: 2, degrees: 90, gray: true)
+		let result = camera.rotateData(buf, w: 3, h: 2, degrees: 90, bytesPerPixel: 1)
 		XCTAssertEqual(result.w, 2)
 		XCTAssertEqual(result.h, 3)
 	}
 
 	func test_rotate_gray_180_preservesDimensions() {
-		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 180, gray: true)
+		let result = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 180, bytesPerPixel: 1)
 		XCTAssertEqual(result.w, 2)
 		XCTAssertEqual(result.h, 2)
 	}
@@ -163,22 +169,22 @@ final class NativeCameraRotationTests: XCTestCase {
 	// MARK: RGBA – 2×2
 
 	func test_rotate_rgba_90CW_pixelOrder() {
-		let result = camera.rotateData(PixelBufferFixture.rgba2x2, w: 2, h: 2, degrees: 90, gray: false)
+		let result = camera.rotateData(PixelBufferFixture.rgba2x2, w: 2, h: 2, degrees: 90, bytesPerPixel: 4)
 		XCTAssertEqual([UInt8](result.data), [UInt8](PixelBufferFixture.rgba2x2After90))
 	}
 
 	func test_rotate_rgba_180_pixelOrder() {
-		let result = camera.rotateData(PixelBufferFixture.rgba2x2, w: 2, h: 2, degrees: 180, gray: false)
+		let result = camera.rotateData(PixelBufferFixture.rgba2x2, w: 2, h: 2, degrees: 180, bytesPerPixel: 4)
 		XCTAssertEqual([UInt8](result.data), [UInt8](PixelBufferFixture.rgba2x2After180))
 	}
 
 	func test_rotate_rgba_270CW_pixelOrder() {
-		let result = camera.rotateData(PixelBufferFixture.rgba2x2, w: 2, h: 2, degrees: 270, gray: false)
+		let result = camera.rotateData(PixelBufferFixture.rgba2x2, w: 2, h: 2, degrees: 270, bytesPerPixel: 4)
 		XCTAssertEqual([UInt8](result.data), [UInt8](PixelBufferFixture.rgba2x2After270))
 	}
 
 	func test_rotate_rgba_90_preservesAlpha() {
-		let result  = camera.rotateData(PixelBufferFixture.rgba2x2, w: 2, h: 2, degrees: 90, gray: false)
+		let result  = camera.rotateData(PixelBufferFixture.rgba2x2, w: 2, h: 2, degrees: 90, bytesPerPixel: 4)
 		let bytes   = [UInt8](result.data)
 		// Every 4th byte (alpha channel) must be 255
 		for i in stride(from: 3, to: bytes.count, by: 4) {
@@ -189,7 +195,7 @@ final class NativeCameraRotationTests: XCTestCase {
 	func test_rotate_rgba_bufferLength_unchanged() {
 		let src = PixelBufferFixture.rgba(width: 6, height: 4)
 		for deg in [90, 180, 270] {
-			let result = camera.rotateData(src, w: 6, h: 4, degrees: deg, gray: false)
+			let result = camera.rotateData(src, w: 6, h: 4, degrees: deg, bytesPerPixel: 4)
 			XCTAssertEqual(result.data.count, src.count, "Buffer length changed after \(deg)° rotation")
 		}
 	}
@@ -200,7 +206,7 @@ final class NativeCameraRotationTests: XCTestCase {
 		var data = PixelBufferFixture.gray2x2
 		var w = 2, h = 2
 		for _ in 0..<4 {
-			let r = camera.rotateData(data, w: w, h: h, degrees: 90, gray: true)
+			let r = camera.rotateData(data, w: w, h: h, degrees: 90, bytesPerPixel: 1)
 			data = r.data; w = r.w; h = r.h
 		}
 		XCTAssertEqual([UInt8](data), [UInt8](PixelBufferFixture.gray2x2))
@@ -208,15 +214,15 @@ final class NativeCameraRotationTests: XCTestCase {
 	}
 
 	func test_rotate_rgba_180_twice_equalsIdentity() {
-		let first  = camera.rotateData(PixelBufferFixture.rgba2x2, w: 2, h: 2, degrees: 180, gray: false)
-		let second = camera.rotateData(first.data, w: first.w, h: first.h, degrees: 180, gray: false)
+		let first  = camera.rotateData(PixelBufferFixture.rgba2x2, w: 2, h: 2, degrees: 180, bytesPerPixel: 4)
+		let second = camera.rotateData(first.data, w: first.w, h: first.h, degrees: 180, bytesPerPixel: 4)
 		XCTAssertEqual([UInt8](second.data), [UInt8](PixelBufferFixture.rgba2x2))
 	}
 }
 
 // MARK: - NativeCamera Mirror Tests
 
-/// Tests NativeCamera.mirrorData(_:w:h:gray:horizontal:vertical:) in isolation.
+/// Tests NativeCamera.mirrorData(_:w:h:bytesPerPixel:horizontal:vertical:) in isolation.
 ///
 /// The method is `internal`, so it is accessible within the test module
 /// via `@testable import NativeCameraPlugin`.
@@ -227,13 +233,13 @@ final class NativeCameraMirrorTests: XCTestCase {
 	// MARK: Identity
 
 	func test_mirror_neitherAxis_returnsOriginalData() {
-		let result = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, gray: true,
+		let result = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, bytesPerPixel: 1,
 									horizontal: false, vertical: false)
 		XCTAssertEqual([UInt8](result.data), [UInt8](PixelBufferFixture.gray2x2))
 	}
 
 	func test_mirror_neitherAxis_preservesDimensions() {
-		let result = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, gray: true,
+		let result = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, bytesPerPixel: 1,
 									horizontal: false, vertical: false)
 		XCTAssertEqual(result.w, 2)
 		XCTAssertEqual(result.h, 2)
@@ -244,22 +250,22 @@ final class NativeCameraMirrorTests: XCTestCase {
 	func test_mirror_gray_horizontal_swapsColumns() {
 		// [ 10 | 20 ]    →    [ 20 | 10 ]
 		// [ 30 | 40 ]    →    [ 40 | 30 ]
-		let result = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, gray: true,
+		let result = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, bytesPerPixel: 1,
 									horizontal: true, vertical: false)
 		XCTAssertEqual([UInt8](result.data), [20, 10, 40, 30])
 	}
 
 	func test_mirror_gray_horizontal_preservesDimensions() {
-		let result = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, gray: true,
+		let result = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, bytesPerPixel: 1,
 									horizontal: true, vertical: false)
 		XCTAssertEqual(result.w, 2)
 		XCTAssertEqual(result.h, 2)
 	}
 
 	func test_mirror_gray_horizontal_appliedTwice_recoversOriginal() {
-		let once  = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, gray: true,
+		let once  = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, bytesPerPixel: 1,
 									horizontal: true, vertical: false)
-		let twice = camera.mirrorData(once.data, w: 2, h: 2, gray: true,
+		let twice = camera.mirrorData(once.data, w: 2, h: 2, bytesPerPixel: 1,
 									horizontal: true, vertical: false)
 		XCTAssertEqual([UInt8](twice.data), [UInt8](PixelBufferFixture.gray2x2))
 	}
@@ -269,15 +275,15 @@ final class NativeCameraMirrorTests: XCTestCase {
 	func test_mirror_gray_vertical_swapsRows() {
 		// [ 10 | 20 ]    →    [ 30 | 40 ]
 		// [ 30 | 40 ]    →    [ 10 | 20 ]
-		let result = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, gray: true,
+		let result = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, bytesPerPixel: 1,
 									horizontal: false, vertical: true)
 		XCTAssertEqual([UInt8](result.data), [30, 40, 10, 20])
 	}
 
 	func test_mirror_gray_vertical_appliedTwice_recoversOriginal() {
-		let once  = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, gray: true,
+		let once  = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, bytesPerPixel: 1,
 									horizontal: false, vertical: true)
-		let twice = camera.mirrorData(once.data, w: 2, h: 2, gray: true,
+		let twice = camera.mirrorData(once.data, w: 2, h: 2, bytesPerPixel: 1,
 									horizontal: false, vertical: true)
 		XCTAssertEqual([UInt8](twice.data), [UInt8](PixelBufferFixture.gray2x2))
 	}
@@ -286,16 +292,16 @@ final class NativeCameraMirrorTests: XCTestCase {
 
 	func test_mirror_gray_bothAxes_equals180Rotation() {
 		// Mirroring both H and V is equivalent to a 180° rotation.
-		let mirrored = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, gray: true,
+		let mirrored = camera.mirrorData(PixelBufferFixture.gray2x2, w: 2, h: 2, bytesPerPixel: 1,
 										horizontal: true, vertical: true)
-		let rotated  = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 180, gray: true)
+		let rotated  = camera.rotateData(PixelBufferFixture.gray2x2, w: 2, h: 2, degrees: 180, bytesPerPixel: 1)
 		XCTAssertEqual([UInt8](mirrored.data), [UInt8](rotated.data))
 	}
 
 	// MARK: RGBA mirror
 
 	func test_mirror_rgba_horizontal_preservesAlpha() {
-		let result = camera.mirrorData(PixelBufferFixture.rgba2x2, w: 2, h: 2, gray: false,
+		let result = camera.mirrorData(PixelBufferFixture.rgba2x2, w: 2, h: 2, bytesPerPixel: 4,
 									horizontal: true, vertical: false)
 		let bytes  = [UInt8](result.data)
 		for i in stride(from: 3, to: bytes.count, by: 4) {
@@ -305,15 +311,15 @@ final class NativeCameraMirrorTests: XCTestCase {
 
 	func test_mirror_rgba_horizontal_appliedTwice_recoversOriginal() {
 		let src   = PixelBufferFixture.rgba2x2
-		let once  = camera.mirrorData(src, w: 2, h: 2, gray: false, horizontal: true, vertical: false)
-		let twice = camera.mirrorData(once.data, w: 2, h: 2, gray: false, horizontal: true, vertical: false)
+		let once  = camera.mirrorData(src, w: 2, h: 2, bytesPerPixel: 4, horizontal: true, vertical: false)
+		let twice = camera.mirrorData(once.data, w: 2, h: 2, bytesPerPixel: 4, horizontal: true, vertical: false)
 		XCTAssertEqual([UInt8](twice.data), [UInt8](src))
 	}
 }
 
 // MARK: - NativeCamera Scale Tests
 
-/// Tests NativeCamera.scaleData(_:srcW:srcH:dstW:dstH:gray:) in isolation.
+/// Tests NativeCamera.scaleData(_:srcW:srcH:dstW:dstH:bytesPerPixel:) in isolation.
 ///
 /// The method is `internal`, accessible via `@testable import NativeCameraPlugin`.
 final class NativeCameraScaleTests: XCTestCase {
@@ -326,7 +332,7 @@ final class NativeCameraScaleTests: XCTestCase {
 		// guard is checked by the caller; here we just verify the helper is callable
 		// with equal src/dst (identity) when both are non-zero.
 		let src = PixelBufferFixture.gray2x2
-		let result = camera.scaleData(src, srcW: 2, srcH: 2, dstW: 2, dstH: 2, gray: true)
+		let result = camera.scaleData(src, srcW: 2, srcH: 2, dstW: 2, dstH: 2, bytesPerPixel: 1)
 		XCTAssertEqual([UInt8](result.data), [UInt8](src))
 	}
 
@@ -334,25 +340,25 @@ final class NativeCameraScaleTests: XCTestCase {
 
 	func test_scale_gray_downscale_outputLengthCorrect() {
 		let src = PixelBufferFixture.gray(width: 4, height: 4)
-		let result = camera.scaleData(src, srcW: 4, srcH: 4, dstW: 2, dstH: 2, gray: true)
+		let result = camera.scaleData(src, srcW: 4, srcH: 4, dstW: 2, dstH: 2, bytesPerPixel: 1)
 		XCTAssertEqual(result.data.count, 2 * 2)
 	}
 
 	func test_scale_gray_upscale_outputLengthCorrect() {
 		let src = PixelBufferFixture.gray2x2
-		let result = camera.scaleData(src, srcW: 2, srcH: 2, dstW: 4, dstH: 4, gray: true)
+		let result = camera.scaleData(src, srcW: 2, srcH: 2, dstW: 4, dstH: 4, bytesPerPixel: 1)
 		XCTAssertEqual(result.data.count, 4 * 4)
 	}
 
 	func test_scale_rgba_downscale_outputLengthCorrect() {
 		let src = PixelBufferFixture.rgba(width: 4, height: 4)
-		let result = camera.scaleData(src, srcW: 4, srcH: 4, dstW: 2, dstH: 2, gray: false)
+		let result = camera.scaleData(src, srcW: 4, srcH: 4, dstW: 2, dstH: 2, bytesPerPixel: 4)
 		XCTAssertEqual(result.data.count, 2 * 2 * 4)
 	}
 
 	func test_scale_rgba_upscale_outputLengthCorrect() {
 		let src = PixelBufferFixture.rgba2x2
-		let result = camera.scaleData(src, srcW: 2, srcH: 2, dstW: 4, dstH: 4, gray: false)
+		let result = camera.scaleData(src, srcW: 2, srcH: 2, dstW: 4, dstH: 4, bytesPerPixel: 4)
 		XCTAssertEqual(result.data.count, 4 * 4 * 4)
 	}
 
@@ -360,14 +366,14 @@ final class NativeCameraScaleTests: XCTestCase {
 
 	func test_scale_gray_reportedDimensions_matchDst() {
 		let src = PixelBufferFixture.gray(width: 4, height: 4)
-		let result = camera.scaleData(src, srcW: 4, srcH: 4, dstW: 2, dstH: 3, gray: true)
+		let result = camera.scaleData(src, srcW: 4, srcH: 4, dstW: 2, dstH: 3, bytesPerPixel: 1)
 		XCTAssertEqual(result.w, 2)
 		XCTAssertEqual(result.h, 3)
 	}
 
 	func test_scale_rgba_reportedDimensions_matchDst() {
 		let src = PixelBufferFixture.rgba(width: 4, height: 4)
-		let result = camera.scaleData(src, srcW: 4, srcH: 4, dstW: 3, dstH: 2, gray: false)
+		let result = camera.scaleData(src, srcW: 4, srcH: 4, dstW: 3, dstH: 2, bytesPerPixel: 4)
 		XCTAssertEqual(result.w, 3)
 		XCTAssertEqual(result.h, 2)
 	}
@@ -376,13 +382,13 @@ final class NativeCameraScaleTests: XCTestCase {
 
 	func test_scale_gray_identityDimensions_preservesPixels() {
 		let src = PixelBufferFixture.gray2x2
-		let result = camera.scaleData(src, srcW: 2, srcH: 2, dstW: 2, dstH: 2, gray: true)
+		let result = camera.scaleData(src, srcW: 2, srcH: 2, dstW: 2, dstH: 2, bytesPerPixel: 1)
 		XCTAssertEqual([UInt8](result.data), [UInt8](src))
 	}
 
 	func test_scale_rgba_identityDimensions_preservesPixels() {
 		let src = PixelBufferFixture.rgba2x2
-		let result = camera.scaleData(src, srcW: 2, srcH: 2, dstW: 2, dstH: 2, gray: false)
+		let result = camera.scaleData(src, srcW: 2, srcH: 2, dstW: 2, dstH: 2, bytesPerPixel: 4)
 		XCTAssertEqual([UInt8](result.data), [UInt8](src))
 	}
 
@@ -393,14 +399,14 @@ final class NativeCameraScaleTests: XCTestCase {
 		// Manually set TL pixel to a distinct value
 		var bytes = [UInt8](src)
 		bytes[0] = 42
-		let result = camera.scaleData(Data(bytes), srcW: 4, srcH: 4, dstW: 2, dstH: 2, gray: true)
+		let result = camera.scaleData(Data(bytes), srcW: 4, srcH: 4, dstW: 2, dstH: 2, bytesPerPixel: 1)
 		XCTAssertEqual([UInt8](result.data)[0], 42, "Top-left pixel not preserved after downscale")
 	}
 
 	func test_scale_rgba_topLeftPixelPreserved_onDownscale() {
 		var bytes = [UInt8](PixelBufferFixture.rgba(width: 4, height: 4))
 		bytes[0] = 10; bytes[1] = 20; bytes[2] = 30; bytes[3] = 255
-		let result = camera.scaleData(Data(bytes), srcW: 4, srcH: 4, dstW: 2, dstH: 2, gray: false)
+		let result = camera.scaleData(Data(bytes), srcW: 4, srcH: 4, dstW: 2, dstH: 2, bytesPerPixel: 4)
 		let out = [UInt8](result.data)
 		XCTAssertEqual(out[0], 10, "R of TL pixel not preserved")
 		XCTAssertEqual(out[1], 20, "G of TL pixel not preserved")
@@ -412,14 +418,14 @@ final class NativeCameraScaleTests: XCTestCase {
 
 	func test_scale_gray_1x1Source_allOutputPixelsMatchSource() {
 		let src = Data([UInt8(77)])
-		let result = camera.scaleData(src, srcW: 1, srcH: 1, dstW: 3, dstH: 3, gray: true)
+		let result = camera.scaleData(src, srcW: 1, srcH: 1, dstW: 3, dstH: 3, bytesPerPixel: 1)
 		XCTAssertEqual(result.data.count, 9)
 		for byte in result.data { XCTAssertEqual(byte, 77) }
 	}
 
 	func test_scale_rgba_1x1Source_allOutputPixelsMatchSource() {
 		let src = Data([UInt8(11), UInt8(22), UInt8(33), UInt8(255)])
-		let result = camera.scaleData(src, srcW: 1, srcH: 1, dstW: 2, dstH: 2, gray: false)
+		let result = camera.scaleData(src, srcW: 1, srcH: 1, dstW: 2, dstH: 2, bytesPerPixel: 4)
 		XCTAssertEqual(result.data.count, 2 * 2 * 4)
 		let out = [UInt8](result.data)
 		for i in stride(from: 0, to: out.count, by: 4) {
@@ -434,7 +440,7 @@ final class NativeCameraScaleTests: XCTestCase {
 
 	func test_scale_rgba_alphaPreserved_afterDownscale() {
 		let src = PixelBufferFixture.rgba(width: 4, height: 4) // alpha = 255 for all
-		let result = camera.scaleData(src, srcW: 4, srcH: 4, dstW: 2, dstH: 2, gray: false)
+		let result = camera.scaleData(src, srcW: 4, srcH: 4, dstW: 2, dstH: 2, bytesPerPixel: 4)
 		let out = [UInt8](result.data)
 		for i in stride(from: 3, to: out.count, by: 4) {
 			XCTAssertEqual(out[i], 255, "Alpha corrupted at pixel \(i/4)")
@@ -446,11 +452,11 @@ final class NativeCameraScaleTests: XCTestCase {
 	func test_scale_scaledGrayBuffer_isFourTimesSmaller_thanScaledRgba() {
 		let grayResult = camera.scaleData(
 			PixelBufferFixture.gray(width: 8, height: 8),
-			srcW: 8, srcH: 8, dstW: 4, dstH: 4, gray: true
+			srcW: 8, srcH: 8, dstW: 4, dstH: 4, bytesPerPixel: 1
 		)
 		let rgbaResult = camera.scaleData(
 			PixelBufferFixture.rgba(width: 8, height: 8),
-			srcW: 8, srcH: 8, dstW: 4, dstH: 4, gray: false
+			srcW: 8, srcH: 8, dstW: 4, dstH: 4, bytesPerPixel: 4
 		)
 		XCTAssertEqual(rgbaResult.data.count, grayResult.data.count * 4)
 	}
@@ -460,7 +466,7 @@ final class NativeCameraScaleTests: XCTestCase {
 	func test_scale_gray_rectangularDownscale_bufferLengthCorrect() {
 		// 6×4 → 3×2: 6 pixels
 		let src = PixelBufferFixture.gray(width: 6, height: 4)
-		let result = camera.scaleData(src, srcW: 6, srcH: 4, dstW: 3, dstH: 2, gray: true)
+		let result = camera.scaleData(src, srcW: 6, srcH: 4, dstW: 3, dstH: 2, bytesPerPixel: 1)
 		XCTAssertEqual(result.data.count, 3 * 2)
 		XCTAssertEqual(result.w, 3)
 		XCTAssertEqual(result.h, 2)
